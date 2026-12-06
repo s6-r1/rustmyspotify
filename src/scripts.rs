@@ -81,7 +81,10 @@ pub const INIT_SCRIPT: &str = r##"
         maximized: false,
         playing: null,
         updateVersion: '',
-        nativeMixer: true
+        nativeMixer: true,
+        spotdlEnabled: true,
+        spotdlAvailable: true,
+        accountTier: 'unknown'
     };
 
     // === Image downscaling & lazy decoding to slash RAM/VRAM ===
@@ -175,6 +178,51 @@ pub const INIT_SCRIPT: &str = r##"
         };
     } catch (_) {}
 
+    // === Spotify account tier auto-detection (Free vs Premium) ===
+    let reportedTier = '';
+    const reportAccountTier = (tier) => {
+        if ((tier !== 'premium' && tier !== 'free') || tier === reportedTier) return;
+        reportedTier = tier;
+        state.accountTier = tier;
+        window.ipc?.postMessage(`account:${tier}`);
+    };
+
+    let settledTimer = null;
+    const inspectAccountDom = () => {
+        const upgrade = document.querySelector(
+            '[data-testid="upgrade-button"], [data-testid="explore-premium-button"], a[href*="/premium"]'
+        );
+        if (upgrade) {
+            const text = (upgrade.textContent || '').trim().toLowerCase();
+            if (!text || text.includes('premium') || text.includes('upgrade')) {
+                if (settledTimer) { clearTimeout(settledTimer); settledTimer = null; }
+                reportAccountTier('free');
+                return;
+            }
+        }
+        const buttons = document.querySelectorAll('header button, header a, nav button, nav a');
+        for (const el of buttons) {
+            const txt = (el.textContent || '').trim();
+            if (/^(Explore Premium|Upgrade)$/i.test(txt)) {
+                if (settledTimer) { clearTimeout(settledTimer); settledTimer = null; }
+                reportAccountTier('free');
+                return;
+            }
+        }
+        const userWidget = document.querySelector('[data-testid="user-widget-link"]');
+        if (userWidget && !reportedTier && !settledTimer) {
+            settledTimer = setTimeout(() => {
+                settledTimer = null;
+                if (!reportedTier) {
+                    const stillHasUpgrade = Boolean(
+                        document.querySelector('[data-testid="upgrade-button"], [data-testid="explore-premium-button"]')
+                    );
+                    reportAccountTier(stillHasUpgrade ? 'free' : 'premium');
+                }
+            }, 2200);
+        }
+    };
+
     try {
         const origFetch = window.fetch.bind(window);
         const adEndpointRe = /\/(ads|ad-logic|gabo-receiver-service|sponsored-content)\b|adeventtracker\.spotify\.com|ads-fa\.spotify\.com/i;
@@ -188,13 +236,18 @@ pub const INIT_SCRIPT: &str = r##"
                 });
             }
             const resp = await origFetch(input, init);
-            if (state.shield && url.includes('spotify.com') && resp.ok) {
+            if (url.includes('spotify.com') && resp.ok) {
                 const ct = resp.headers.get('content-type') || '';
                 if (ct.includes('application/json') && /spclient|api\.spotify\.com/i.test(url)) {
                     try {
                         const clone = resp.clone();
                         const text = await clone.text();
-                        if (text.includes('"ad_slots"') || text.includes('"ads"')) {
+                        if (/"product"\s*:\s*"premium"|"catalogue"\s*:\s*"premium"/i.test(text)) {
+                            reportAccountTier('premium');
+                        } else if (/"product"\s*:\s*"(free|open)"|"catalogue"\s*:\s*"free"/i.test(text)) {
+                            reportAccountTier('free');
+                        }
+                        if (state.shield && (text.includes('"ad_slots"') || text.includes('"ads"'))) {
                             const data = JSON.parse(text);
                             let modified = false;
                             if (Array.isArray(data.ad_slots) && data.ad_slots.length) {
@@ -403,6 +456,10 @@ pub const INIT_SCRIPT: &str = r##"
                 .pill:active { background: rgb(255 255 255 / 0.14); }
                 .pill.off { color: var(--rms-muted); }
                 .pill.dim { opacity: 0.50; }
+                .pill.disabled-dl {
+                    opacity: 0.34;
+                    color: var(--rms-muted);
+                }
                 .pill.active-shield svg { color: var(--rms-green); }
                 .pill.ready-dl svg { color: var(--rms-green); }
                 .pill.update-pill {
@@ -458,7 +515,7 @@ pub const INIT_SCRIPT: &str = r##"
                     position: absolute;
                     top: calc(100% + 8px);
                     right: 0;
-                    width: 224px;
+                    width: 248px;
                     padding: 12px;
                     border-radius: 14px;
                     background: var(--rms-popover);
@@ -468,6 +525,52 @@ pub const INIT_SCRIPT: &str = r##"
                     flex-direction: column;
                     gap: 10px;
                     z-index: 2147483647;
+                }
+                .pop-sep {
+                    height: 1px;
+                    background: rgb(255 255 255 / 0.1);
+                }
+                .pop-btn {
+                    appearance: none;
+                    border: 1px solid rgb(255 255 255 / 0.12);
+                    border-radius: 8px;
+                    background: rgb(255 255 255 / 0.06);
+                    color: var(--rms-text);
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    padding: 7px 10px;
+                    cursor: pointer;
+                    text-align: left;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 6px;
+                }
+                .pop-btn:hover { background: rgb(255 255 255 / 0.12); }
+                .pop-btn.warn {
+                    border-color: rgb(222 114 43 / 0.45);
+                    color: #f3a46b;
+                }
+                .spotdl-setup {
+                    display: none;
+                    flex-direction: column;
+                    gap: 8px;
+                    padding: 9px;
+                    border-radius: 10px;
+                    background: rgb(0 0 0 / 0.35);
+                    border: 1px solid rgb(255 255 255 / 0.1);
+                    font-size: 11px;
+                    line-height: 1.4;
+                    color: var(--rms-muted);
+                }
+                .spotdl-setup.open { display: flex; }
+                .spotdl-setup code {
+                    background: rgb(255 255 255 / 0.08);
+                    padding: 2px 5px;
+                    border-radius: 4px;
+                    color: var(--rms-green);
+                    font-size: 10.5px;
+                }
                 }
                 .popover.open { display: flex; }
                 .row {
@@ -532,10 +635,10 @@ pub const INIT_SCRIPT: &str = r##"
                             </radialGradient>
                         </defs>
                         <circle cx="12" cy="12" r="11" fill="url(#rms-rust-grad)"/>
-                        <path d="M2.5 9.2c1.9-2.8 4.6-4.2 7.1-3.1-2.1 1.4-3.7 3.8-4.7 6.8-.9-.8-1.9-2.1-2.4-3.7z" fill="#9c3b14" opacity="0.72"/>
-                        <path d="M16.2 18.8c2.2-1.4 3.9-3.7 4.4-6.1-1.8 1.9-3.8 2.9-6.6 3.5.7 1.1 1.3 1.9 2.2 2.6z" fill="#7a280a" opacity="0.78"/>
+                        <path d="M2.5 9.2c1.9-2.8 4.6-4.2 7.1-3.1-2.1 1.4-3.7 3.8-4.7 6.8-.9-.8-1.9-2.1-2.4-3.7z" fill="#b7410e" opacity="0.78"/>
+                        <path d="M16.2 18.8c2.2-1.4 3.9-3.7 4.4-6.1-1.8 1.9-3.8 2.9-6.6 3.5.7 1.1 1.3 1.9 2.2 2.6z" fill="#de722b" opacity="0.65"/>
                         <path d="M6.8 9.2c3.5-1.1 7.6-.8 10.6.9M7.6 12.6c2.9-.8 6.2-.6 8.7.8M8.4 15.8c2.3-.6 4.9-.4 6.9.6"
-                              stroke="#0c0908" stroke-width="1.85" stroke-linecap="round" fill="none"/>
+                              stroke="#140d0b" stroke-width="1.85" stroke-linecap="round" fill="none"/>
                     </svg>
                     <span class="app-title" id="app-title">Spotify</span>
                     <span class="toast" id="toast"></span>
@@ -565,7 +668,25 @@ pub const INIT_SCRIPT: &str = r##"
                             </div>
                             <input id="vol-range" type="range" min="0" max="100" value="100" />
                             <button class="mute-btn" id="mute-btn">Mute App</button>
-                            <div class="sub">Windows App Mixer (Ctrl+Shift+↑/↓)</div>
+                            <div class="pop-sep"></div>
+                            <div class="row">
+                                <span class="label" style="font-size:11px;color:var(--rms-muted)">Spotify Tier</span>
+                                <span class="pct" style="font-size:11px" id="tier-label">Detecting</span>
+                            </div>
+                            <button class="pop-btn" id="spotdl-toggle-btn">
+                                <span>spotdl Downloads</span>
+                                <span id="spotdl-state-label">Enabled</span>
+                            </button>
+                            <div class="spotdl-setup" id="spotdl-setup-card">
+                                <div><strong>spotdl wasn't found in PATH.</strong> Install via <code>pip install spotdl</code> or decline to hide downloads cleanly.</div>
+                                <button class="pop-btn" id="spotdl-proceed-btn">Try Download Anyway</button>
+                                <button class="pop-btn warn" id="spotdl-decline-btn">Decline &amp; Disable Button</button>
+                            </div>
+                            <button class="pop-btn" id="feedback-btn">
+                                <span>Feature Request / Feedback</span>
+                                <span>↗</span>
+                            </button>
+                            <div class="sub">RustMySpotify • v0.2.1</div>
                         </div>
                     </div>
                     <div class="divider"></div>
@@ -599,6 +720,13 @@ pub const INIT_SCRIPT: &str = r##"
         const popPct = shadow.getElementById('pop-pct');
         const range = shadow.getElementById('vol-range');
         const muteBtn = shadow.getElementById('mute-btn');
+        const tierLabel = shadow.getElementById('tier-label');
+        const spotdlToggleBtn = shadow.getElementById('spotdl-toggle-btn');
+        const spotdlStateLabel = shadow.getElementById('spotdl-state-label');
+        const spotdlSetupCard = shadow.getElementById('spotdl-setup-card');
+        const spotdlProceedBtn = shadow.getElementById('spotdl-proceed-btn');
+        const spotdlDeclineBtn = shadow.getElementById('spotdl-decline-btn');
+        const feedbackBtn = shadow.getElementById('feedback-btn');
         const minBtn = shadow.getElementById('min-btn');
         const maxBtn = shadow.getElementById('max-btn');
         const maxIcon = shadow.getElementById('max-icon');
@@ -618,9 +746,26 @@ pub const INIT_SCRIPT: &str = r##"
                 ? 'Spotify'
                 : rawTitle;
 
-            const hasDl = Boolean(findDownloadableUrl());
+            const hasDl = state.spotdlEnabled && Boolean(findDownloadableUrl());
             dlBtn.classList.toggle('ready-dl', hasDl);
-            dlBtn.classList.toggle('dim', !hasDl);
+            dlBtn.classList.toggle('dim', state.spotdlEnabled && !hasDl);
+            dlBtn.classList.toggle('disabled-dl', !state.spotdlEnabled);
+            dlBtn.title = state.spotdlEnabled
+                ? (state.spotdlAvailable
+                    ? 'Download song / playlist / album with spotdl'
+                    : 'spotdl not found in PATH — click to set up or decline')
+                : 'Downloads disabled (re-enable in settings)';
+
+            spotdlStateLabel.textContent = state.spotdlEnabled ? 'Enabled' : 'Disabled';
+            if (!state.spotdlEnabled) spotdlSetupCard.classList.remove('open');
+
+            if (state.accountTier === 'premium') {
+                tierLabel.textContent = 'Premium (Shield Auto-Off)';
+            } else if (state.accountTier === 'free') {
+                tierLabel.textContent = 'Free (Shield Auto-On)';
+            } else {
+                tierLabel.textContent = 'Detecting';
+            }
 
             if (state.updateVersion) {
                 updBtn.classList.add('visible');
@@ -675,12 +820,48 @@ pub const INIT_SCRIPT: &str = r##"
 
         dlBtn.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (!state.spotdlEnabled) {
+                pop.classList.add('open');
+                showToast('Downloads disabled — re-enable in menu');
+                return;
+            }
+            const target = findDownloadableUrl();
+            if (!target) {
+                showToast('Open a song, playlist, or album first');
+                return;
+            }
+            if (!state.spotdlAvailable) {
+                pop.classList.add('open');
+                spotdlSetupCard.classList.add('open');
+                return;
+            }
+            window.ipc?.postMessage(`spotdl:${target}`);
+        });
+
+        spotdlToggleBtn.addEventListener('click', () => {
+            window.ipc?.postMessage('spotdl:toggle');
+        });
+
+        spotdlProceedBtn.addEventListener('click', () => {
+            spotdlSetupCard.classList.remove('open');
+            pop.classList.remove('open');
             const target = findDownloadableUrl();
             if (!target) {
                 showToast('Open a song, playlist, or album first');
                 return;
             }
             window.ipc?.postMessage(`spotdl:${target}`);
+        });
+
+        spotdlDeclineBtn.addEventListener('click', () => {
+            spotdlSetupCard.classList.remove('open');
+            pop.classList.remove('open');
+            window.ipc?.postMessage('spotdl:disable');
+        });
+
+        feedbackBtn.addEventListener('click', () => {
+            pop.classList.remove('open');
+            window.ipc?.postMessage('open:feedback');
         });
 
         shieldBtn.addEventListener('click', (e) => {
@@ -722,6 +903,9 @@ pub const INIT_SCRIPT: &str = r##"
             if (typeof next.maximized === 'boolean') state.maximized = next.maximized;
             if (typeof next.updateVersion === 'string') state.updateVersion = next.updateVersion;
             if (typeof next.nativeMixer === 'boolean') state.nativeMixer = next.nativeMixer;
+            if (typeof next.spotdlEnabled === 'boolean') state.spotdlEnabled = next.spotdlEnabled;
+            if (typeof next.spotdlAvailable === 'boolean') state.spotdlAvailable = next.spotdlAvailable;
+            if (typeof next.accountTier === 'string' && next.accountTier) state.accountTier = next.accountTier;
             if (typeof next.toast === 'string' && next.toast) showToast(next.toast);
             if (!state.nativeMixer && !inAdBreak) {
                 trackedMedia.forEach((el) => {
@@ -754,6 +938,7 @@ pub const INIT_SCRIPT: &str = r##"
         syncPlaybackState();
         document.querySelectorAll('img').forEach(optimizeImgElement);
         handleAdPlayback();
+        inspectAccountDom();
 
         const observer = new MutationObserver((mutations) => {
             if (!document.getElementById('rms-titlebar-host')) {
@@ -776,6 +961,7 @@ pub const INIT_SCRIPT: &str = r##"
             window.__rmsSync?.({});
             syncPlaybackState();
             handleAdPlayback();
+            inspectAccountDom();
         });
         observer.observe(document.documentElement, {
             childList: true,
@@ -825,12 +1011,16 @@ pub fn build_sync_state_script(
     muted: bool,
     maximized: bool,
     update_version: Option<&str>,
+    spotdl_enabled: bool,
+    spotdl_available: bool,
+    account_tier: &str,
 ) -> String {
     let upd = update_version.unwrap_or("");
     let upd_escaped = upd.replace('\\', "\\\\").replace('"', "\\\"");
+    let tier_escaped = account_tier.replace('\\', "\\\\").replace('"', "\\\"");
     let native_mixer = cfg!(target_os = "windows");
     format!(
-        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer}}});"
+        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer},spotdlEnabled:{spotdl_enabled},spotdlAvailable:{spotdl_available},accountTier:\"{tier_escaped}\"}});"
     )
 }
 
@@ -1017,7 +1207,8 @@ mod tests {
     fn builds_cosmetic_and_sync_scripts() {
         let css_script = build_cosmetic_css_script("[data-testid=\"ad\"] { display: none !important; }");
         assert!(css_script.contains("rustmyspotify-cosmetic-css"));
-        let sync = build_sync_state_script(true, 12, 80, false, true, Some("0.2.0"));
+        let sync = build_sync_state_script(true, 12, 80, false, true, Some("0.2.0"), true, true, "premium");
         assert!(sync.starts_with("window.__rmsSync?.({shield:true,blocked:12,volume:80,muted:false,maximized:true,updateVersion:\"0.2.0\",nativeMixer:"));
+        assert!(sync.contains("spotdlEnabled:true,spotdlAvailable:true,accountTier:\"premium\""));
     }
 }

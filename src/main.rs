@@ -31,6 +31,8 @@ use tao::platform::windows::{EventLoopBuilderExtWindows, WindowExtWindows};
 #[cfg(target_os = "windows")]
 use wry::{MemoryUsageLevel, ScrollBarStyle, WebViewBuilderExtWindows, WebViewExtWindows};
 
+const FEEDBACK_ISSUE_URL: &str = "https://github.com/yvs1n/rustmyspotify/issues/new?template=feature_request.yml&title=%5BFeature%5D%3A+";
+
 #[derive(Debug)]
 enum UserEvent {
     TitleChanged(String),
@@ -255,6 +257,7 @@ fn main() {
         None,
     );
     let item_reload = MenuItem::new("Reload Player", true, None);
+    let item_feedback = MenuItem::new("Send Feedback / Feature Request...", true, None);
     let item_quit = MenuItem::new("Quit", true, None);
 
     let _ = tray_menu.append_items(&[
@@ -270,6 +273,7 @@ fn main() {
         &item_reload_filters,
         &PredefinedMenuItem::separator(),
         &item_update,
+        &item_feedback,
         &item_reload,
         &item_quit,
     ]);
@@ -289,6 +293,7 @@ fn main() {
     let reload_filters_id = item_reload_filters.id().clone();
     let update_id = item_update.id().clone();
     let reload_id = item_reload.id().clone();
+    let feedback_id = item_feedback.id().clone();
     let quit_id = item_quit.id().clone();
 
     let tray_icon = icon::tray_icon().and_then(|ic| {
@@ -311,6 +316,9 @@ fn main() {
     let mut is_hidden = false;
     let mut is_playing = false;
     let mut staged_update: Option<StagedUpdate> = None;
+    let mut spotdl_available = platform::is_spotdl_installed();
+    let mut account_tier = String::from("unknown");
+    let mut manual_shield_override = false;
     let update_proxy = event_loop.create_proxy();
 
     spawn_update_check(update_proxy.clone(), true);
@@ -353,6 +361,9 @@ fn main() {
                     settings.app_muted,
                     window.is_maximized(),
                     staged_update.as_ref().map(|u| u.version.as_str()),
+                    settings.spotdl_enabled,
+                    spotdl_available,
+                    &account_tier,
                 ));
             }
             Event::UserEvent(user_event) => match user_event {
@@ -391,6 +402,9 @@ fn main() {
                         settings.app_muted,
                         window.is_maximized(),
                         staged_update.as_ref().map(|u| u.version.as_str()),
+                        settings.spotdl_enabled,
+                        spotdl_available,
+                        &account_tier,
                     ));
                     platform::apply_app_volume(settings.app_volume, settings.app_muted);
                 }
@@ -404,6 +418,9 @@ fn main() {
                         settings.app_muted,
                         window.is_maximized(),
                         staged_update.as_ref().map(|u| u.version.as_str()),
+                        settings.spotdl_enabled,
+                        spotdl_available,
+                        &account_tier,
                     ));
                 }
                 UserEvent::UpdateStaged(update) => {
@@ -417,6 +434,9 @@ fn main() {
                         settings.app_muted,
                         window.is_maximized(),
                         Some(&ver),
+                        settings.spotdl_enabled,
+                        spotdl_available,
+                        &account_tier,
                     ));
                     let _ = webview.evaluate_script(&scripts::build_toast_script(&format!(
                         "Update v{ver} ready"
@@ -432,6 +452,7 @@ fn main() {
                     if msg == "retry" {
                         let _ = webview.load_url(scripts::SPOTIFY_URL);
                     } else if msg == "ui:ready" {
+                        spotdl_available = platform::is_spotdl_installed();
                         let _ = webview.evaluate_script(&scripts::build_sync_state_script(
                             shield_enabled.get(),
                             blocked_count.get(),
@@ -439,6 +460,9 @@ fn main() {
                             settings.app_muted,
                             window.is_maximized(),
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            settings.spotdl_enabled,
+                            spotdl_available,
+                            &account_tier,
                         ));
                     } else if msg == "update:apply" {
                         if let Some(ref update) = staged_update
@@ -472,6 +496,9 @@ fn main() {
                             settings.app_muted,
                             window.is_maximized(),
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            settings.spotdl_enabled,
+                            spotdl_available,
+                            &account_tier,
                         ));
                     } else if msg == "win:maximize" {
                         let next_max = !window.is_maximized();
@@ -483,6 +510,9 @@ fn main() {
                             settings.app_muted,
                             next_max,
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            settings.spotdl_enabled,
+                            spotdl_available,
+                            &account_tier,
                         ));
                     } else if msg == "win:close" {
                         save_state_and_exit(
@@ -527,8 +557,90 @@ fn main() {
                         if let Some(ref mut bar) = taskbar_bar {
                             bar.update_state(false, settings.app_volume, settings.app_muted);
                         }
+                    } else if msg == "open:feedback" {
+                        platform::open_external_url(FEEDBACK_ISSUE_URL);
+                    } else if msg == "spotdl:disable" {
+                        settings.spotdl_enabled = false;
+                        settings.save(&app_cfg_path);
+                        let _ = webview.evaluate_script(&scripts::build_sync_state_script(
+                            shield_enabled.get(),
+                            blocked_count.get(),
+                            settings.app_volume,
+                            settings.app_muted,
+                            window.is_maximized(),
+                            staged_update.as_ref().map(|u| u.version.as_str()),
+                            settings.spotdl_enabled,
+                            spotdl_available,
+                            &account_tier,
+                        ));
+                        let _ = webview.evaluate_script(&scripts::build_toast_script(
+                            "Downloads disabled",
+                        ));
+                    } else if msg == "spotdl:toggle" {
+                        settings.spotdl_enabled = !settings.spotdl_enabled;
+                        spotdl_available = platform::is_spotdl_installed();
+                        settings.save(&app_cfg_path);
+                        let _ = webview.evaluate_script(&scripts::build_sync_state_script(
+                            shield_enabled.get(),
+                            blocked_count.get(),
+                            settings.app_volume,
+                            settings.app_muted,
+                            window.is_maximized(),
+                            staged_update.as_ref().map(|u| u.version.as_str()),
+                            settings.spotdl_enabled,
+                            spotdl_available,
+                            &account_tier,
+                        ));
+                        let _ = webview.evaluate_script(&scripts::build_toast_script(
+                            if settings.spotdl_enabled {
+                                "Downloads enabled"
+                            } else {
+                                "Downloads disabled"
+                            },
+                        ));
+                    } else if msg == "account:premium" || msg == "account:free" {
+                        account_tier = msg.strip_prefix("account:").unwrap_or("unknown").to_string();
+                        let desired_shield = account_tier == "free";
+                        if !manual_shield_override && shield_enabled.get() != desired_shield {
+                            set_shield_enabled(
+                                &webview,
+                                &adblock.borrow(),
+                                &shield_enabled,
+                                &blocked_count,
+                                &current_url.borrow(),
+                                &mut settings,
+                                &app_cfg_path,
+                                &item_shield,
+                                window.is_maximized(),
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                                spotdl_available,
+                                &account_tier,
+                                desired_shield,
+                            );
+                            let _ = webview.evaluate_script(&scripts::build_toast_script(
+                                if desired_shield {
+                                    "Spotify Free — Ad Shield on"
+                                } else {
+                                    "Spotify Premium — Ad Shield off"
+                                },
+                            ));
+                        } else {
+                            let _ = webview.evaluate_script(&scripts::build_sync_state_script(
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                settings.app_volume,
+                                settings.app_muted,
+                                window.is_maximized(),
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                                settings.spotdl_enabled,
+                                spotdl_available,
+                                &account_tier,
+                            ));
+                        }
                     } else if msg == "shield:toggle" {
-                        toggle_shield(
+                        manual_shield_override = true;
+                        let next = !shield_enabled.get();
+                        set_shield_enabled(
                             &webview,
                             &adblock.borrow(),
                             &shield_enabled,
@@ -539,6 +651,9 @@ fn main() {
                             &item_shield,
                             window.is_maximized(),
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
+                            next,
                         );
                     } else if msg == "mute:toggle" {
                         settings.app_muted = !settings.app_muted;
@@ -554,6 +669,8 @@ fn main() {
                             is_playing,
                             window.is_maximized(),
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
                         );
                     } else if let Some(val_str) = msg.strip_prefix("volume:") {
                         if let Ok(v) = val_str.trim().parse::<u8>() {
@@ -573,6 +690,8 @@ fn main() {
                                 is_playing,
                                 window.is_maximized(),
                                 staged_update.as_ref().map(|u| u.version.as_str()),
+                                spotdl_available,
+                                &account_tier,
                             );
                         }
                     } else if let Some(delta_str) = msg.strip_prefix("volume_delta:") {
@@ -594,6 +713,8 @@ fn main() {
                                 is_playing,
                                 window.is_maximized(),
                                 staged_update.as_ref().map(|u| u.version.as_str()),
+                                spotdl_available,
+                                &account_tier,
                             );
                         }
                     }
@@ -625,6 +746,8 @@ fn main() {
                             is_playing,
                             window.is_maximized(),
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
                         );
                     }
                     TaskbarCommand::VolMute => {
@@ -641,6 +764,8 @@ fn main() {
                             is_playing,
                             window.is_maximized(),
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
                         );
                     }
                     TaskbarCommand::VolUp => {
@@ -658,6 +783,8 @@ fn main() {
                             is_playing,
                             window.is_maximized(),
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
                         );
                     }
                     TaskbarCommand::Reinit => {
@@ -697,6 +824,8 @@ fn main() {
                             is_playing,
                             window.is_maximized(),
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
                         );
                     } else if *id == vol_100_id
                         || *id == vol_75_id
@@ -728,9 +857,13 @@ fn main() {
                             is_playing,
                             window.is_maximized(),
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
                         );
                     } else if *id == shield_id {
-                        toggle_shield(
+                        manual_shield_override = true;
+                        let next = !shield_enabled.get();
+                        set_shield_enabled(
                             &webview,
                             &adblock.borrow(),
                             &shield_enabled,
@@ -741,7 +874,12 @@ fn main() {
                             &item_shield,
                             window.is_maximized(),
                             staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
+                            next,
                         );
+                    } else if *id == feedback_id {
+                        platform::open_external_url(FEEDBACK_ISSUE_URL);
                     } else if *id == edit_filters_id {
                         platform::open_path_in_default_app(&filters_file);
                     } else if *id == reload_filters_id {
@@ -978,7 +1116,7 @@ fn map_resource_context(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn toggle_shield(
+fn set_shield_enabled(
     webview: &wry::WebView,
     adblock: &AdblockEngine,
     shield_enabled: &Cell<bool>,
@@ -989,8 +1127,10 @@ fn toggle_shield(
     menu_item: &MenuItem,
     maximized: bool,
     update_ver: Option<&str>,
+    spotdl_available: bool,
+    account_tier: &str,
+    next: bool,
 ) {
-    let next = !shield_enabled.get();
     shield_enabled.set(next);
     settings.shield_enabled = next;
     settings.save(cfg_path);
@@ -1010,6 +1150,9 @@ fn toggle_shield(
         settings.app_muted,
         maximized,
         update_ver,
+        settings.spotdl_enabled,
+        spotdl_available,
+        account_tier,
     ));
 }
 
@@ -1026,6 +1169,8 @@ fn apply_and_sync_volume(
     is_playing: bool,
     maximized: bool,
     update_ver: Option<&str>,
+    spotdl_available: bool,
+    account_tier: &str,
 ) {
     platform::apply_app_volume(settings.app_volume, settings.app_muted);
     settings.save(cfg_path);
@@ -1050,6 +1195,9 @@ fn apply_and_sync_volume(
         settings.app_muted,
         maximized,
         update_ver,
+        settings.spotdl_enabled,
+        spotdl_available,
+        account_tier,
     ));
 }
 

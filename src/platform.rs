@@ -810,6 +810,34 @@ use std::path::Path;
     }
 }
 
+pub fn is_spotdl_installed() -> bool {
+    let exe_name = if cfg!(target_os = "windows") {
+        "spotdl.exe"
+    } else {
+        "spotdl"
+    };
+
+    if let Some(paths) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&paths) {
+            if dir.join(exe_name).is_file() {
+                return true;
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    if let Some(home) = std::env::var_os("HOME") {
+        let base = std::path::PathBuf::from(home);
+        for extra in [base.join(".local/bin"), std::path::PathBuf::from("/opt/homebrew/bin")] {
+            if extra.join(exe_name).is_file() {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
 pub fn sanitize_spotify_media_url(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     let rest = trimmed.strip_prefix("https://open.spotify.com/")?;

@@ -1,0 +1,32 @@
+name: Feature Request
+description: Suggest an improvement or new capability for RustMySpotify
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Is your feature request related to a problem?
+      description: What slows you down or feels missing in the desktop client right now?
+      placeholder: Example: I want a global shortcut to toggle mini-player mode...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed behavior
+      description: Describe clearly how it should work inside RustMySpotify.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating System
+      options:
+        - Windows 10 / 11
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux (X11 / Wayland)
+        - All Platforms
+    validations:
+      required: true
