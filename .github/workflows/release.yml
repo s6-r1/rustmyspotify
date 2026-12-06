@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows x64 Release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run unit tests
+        run: cargo test --locked
+
+      - name: Build release executable
+        run: cargo build --release --locked
+
+      - name: Package release assets and checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "target/release/rustmyspotify.exe" "dist/rustmyspotify.exe"
+
+          New-Item -ItemType Directory -Force -Path dist/bundle | Out-Null
+          Copy-Item "target/release/rustmyspotify.exe" "dist/bundle/rustmyspotify.exe"
+          Copy-Item "README.md" "dist/bundle/README.md"
+          Compress-Archive -Path "dist/bundle/*" -DestinationPath "dist/RustMySpotify-win64.zip" -Force
+
+          $exeHash = (Get-FileHash "dist/rustmyspotify.exe" -Algorithm SHA256).Hash.ToLower()
+          $zipHash = (Get-FileHash "dist/RustMySpotify-win64.zip" -Algorithm SHA256).Hash.ToLower()
+          @(
+            "$exeHash  rustmyspotify.exe"
+            "$zipHash  RustMySpotify-win64.zip"
+          ) | Set-Content -Path "dist/SHA256SUMS.txt" -Encoding ASCII
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: RustMySpotify ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/rustmyspotify.exe
+            dist/RustMySpotify-win64.zip
+            dist/SHA256SUMS.txt
