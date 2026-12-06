@@ -11,7 +11,7 @@ Zero Electron bloat. Dual-layer Brave-powered ad blocking. Taskbar hover control
 <a href="https://github.com/yvs1n/rustmyspotify/releases/latest"><img src="https://img.shields.io/github/v/release/yvs1n/rustmyspotify?style=for-the-badge&color=1DB954&label=RELEASE" alt="Latest Release"/></a> <a href="https://github.com/yvs1n/rustmyspotify/actions/workflows/ci.yml"><img src="https://github.com/yvs1n/rustmyspotify/actions/workflows/ci.yml/badge.svg?style=for-the-badge" alt="CI Status"/></a> <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-2024-DE722B?style=for-the-badge&logo=rust&logoColor=white" alt="Built with Rust 2024"/></a> <img src="https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-181818?style=for-the-badge" alt="Windows, macOS, and Linux"/> <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4D4D4D?style=for-the-badge" alt="MIT License"/></a>
 </p>
 
-<img src="docs/assets/screenshot-main.png" alt="RustMySpotify desktop client running with custom rusted titlebar controls" width="900" />
+<img src="docs/assets/app-showcase.png" alt="RustMySpotify desktop client running with custom rusted titlebar controls" width="900" />
 
 </div>
 
@@ -25,7 +25,7 @@ Instead of bundling a separate copy of Chromium like Electron apps, **RustMySpot
 - **Custom Borderless Titlebar:** Displays the rusted Spotify emblem, optional live ad-block shield counter, a per-app volume slider (`0%–100%`), a one-click `spotdl` download button, and a settings popover without stealing player height.
 
 <div align="center">
-<img src="docs/assets/screenshot-controls.png" alt="RustMySpotify custom titlebar close-up with shield counter, volume control, download trigger, and window buttons" width="840" />
+<img src="docs/assets/controls-showcase.png" alt="RustMySpotify custom titlebar close-up with shield counter, volume control, download trigger, and window buttons" width="840" />
 </div>
 
 - **Taskbar Hover & Media Keys:** Native Windows taskbar thumbnail toolbar buttons (**Previous**, **Play/Pause**, **Next**, **Mute**) plus OS hardware media key integration.
@@ -100,7 +100,7 @@ cargo test --locked
 
 ## Static Website (`docs/`)
 
-The landing page lives inside `docs/` (`index.html`, `styles.css`, `app.js`, `og-image.png`, `robots.txt`, `sitemap.xml`, `llms.txt`, `_headers`) and deploys directly on **Cloudflare Pages** (publish directory: `docs`).
+The landing page lives inside `docs/` (`index.html`, `styles.css`, `app.js`, `og-preview.png`, `robots.txt`, `sitemap.xml`, `llms.txt`, `_headers`) and deploys directly on **Cloudflare Pages** (publish directory: `docs`).
 
 ---
 

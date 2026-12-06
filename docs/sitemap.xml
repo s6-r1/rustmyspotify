@@ -7,11 +7,11 @@
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://rustmyspotify.pages.dev/og-image.png</image:loc>
+      <image:loc>https://rustmyspotify.pages.dev/og-preview.png</image:loc>
       <image:title>RustMySpotify — Lightweight Native Desktop Spotify Client in Rust</image:title>
     </image:image>
     <image:image>
-      <image:loc>https://rustmyspotify.pages.dev/assets/screenshot-main.png</image:loc>
+      <image:loc>https://rustmyspotify.pages.dev/assets/app-showcase.png</image:loc>
       <image:title>RustMySpotify desktop client window with custom titlebar controls</image:title>
     </image:image>
   </url>
