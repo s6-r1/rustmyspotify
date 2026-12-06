@@ -5,7 +5,7 @@
 ## Quick Facts
 
 - **Developer / Repository:** https://github.com/yvs1n/rustmyspotify
-- **Current Release:** v0.2.3
+- **Current Release:** v0.2.4
 - **Platforms:** Windows x64 (`rustmyspotify.exe` / `RustMySpotify-win64.zip`), macOS Apple Silicon (`RustMySpotify-macos-arm64.tar.gz`), macOS Intel (`RustMySpotify-macos-x64.tar.gz`), Linux x64 (`RustMySpotify-linux-x64.tar.gz`)
 - **Architecture:** Single compiled Rust binary powered by `tao` + `wry` (`WebView2` / `WKWebView` / `WebKitGTK`), zero Chromium/Electron bundle
 - **License:** MIT

@@ -22,16 +22,38 @@ pub const INIT_SCRIPT: &str = r##"
     const CSS = `
         html {
             background-color: #000000 !important;
-            height: 100vh !important;
-            box-sizing: border-box !important;
-            padding-top: 38px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            overflow: hidden !important;
             overscroll-behavior: none !important;
         }
         body {
             background-color: #000000 !important;
-            height: 100% !important;
+            position: fixed !important;
+            top: 38px !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100% !important;
+            height: calc(100vh - 38px) !important;
+            height: calc(100dvh - 38px) !important;
+            max-height: calc(100vh - 38px) !important;
+            max-height: calc(100dvh - 38px) !important;
             margin: 0 !important;
+            padding: 0 !important;
+            overflow: auto !important;
+            transform: translate3d(0, 0, 0) !important;
             overscroll-behavior: none !important;
+        }
+        body > #main,
+        body > .Root,
+        body > [data-testid="root"],
+        .Root__top-container {
+            height: 100% !important;
+            min-height: 100% !important;
+            max-height: 100% !important;
         }
         a[href="/download"],
         a[href^="https://www.spotify.com/download"],
@@ -73,6 +95,13 @@ pub const INIT_SCRIPT: &str = r##"
         });
     } catch (_) {}
 
+    const detectNavigatorOs = () => {
+        const hint = `${navigator.platform || ''} ${navigator.userAgent || ''}`.toLowerCase();
+        if (hint.includes('mac')) return 'macos';
+        if (hint.includes('win')) return 'windows';
+        return 'linux';
+    };
+
     const state = {
         shield: true,
         blocked: 0,
@@ -84,7 +113,8 @@ pub const INIT_SCRIPT: &str = r##"
         nativeMixer: true,
         spotdlEnabled: true,
         spotdlAvailable: true,
-        accountTier: 'unknown'
+        accountTier: 'unknown',
+        platformOs: detectNavigatorOs()
     };
 
     // === Image downscaling & lazy decoding to slash RAM/VRAM ===
@@ -354,8 +384,14 @@ pub const INIT_SCRIPT: &str = r##"
     };
 
     const mountTitlebar = () => {
-        if (document.getElementById('rms-titlebar-host')) return;
-        const rootParent = document.body || document.documentElement;
+        const existing = document.getElementById('rms-titlebar-host');
+        if (existing) {
+            if (document.documentElement && existing.parentElement !== document.documentElement) {
+                document.documentElement.appendChild(existing);
+            }
+            return;
+        }
+        const rootParent = document.documentElement || document.body;
         if (!rootParent) return;
 
         const host = document.createElement('div');
@@ -380,11 +416,74 @@ pub const INIT_SCRIPT: &str = r##"
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
+                    gap: 8px;
                     background: var(--rms-bg);
                     border-bottom: 1px solid rgb(255 255 255 / 0.06);
                     padding-left: 12px;
                     user-select: none;
                     box-sizing: border-box;
+                }
+                .mac-controls {
+                    display: none;
+                    align-items: center;
+                    gap: 8px;
+                    height: 100%;
+                    padding-right: 6px;
+                    flex-shrink: 0;
+                }
+                .titlebar[data-os="macos"] .mac-controls {
+                    display: inline-flex;
+                }
+                .titlebar[data-os="macos"] .divider,
+                .titlebar[data-os="macos"] .win-controls {
+                    display: none;
+                }
+                .mac-dot {
+                    appearance: none;
+                    border: 0;
+                    padding: 0;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 50%;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: default;
+                    color: rgba(0, 0, 0, 0.65);
+                    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+                }
+                .mac-dot.close { background: #ff5f57; }
+                .mac-dot.min { background: #febc2e; }
+                .mac-dot.max { background: #28c840; }
+                .mac-dot svg {
+                    width: 8px;
+                    height: 8px;
+                    stroke: currentColor;
+                    stroke-width: 1.8;
+                    stroke-linecap: round;
+                    fill: none;
+                    opacity: 0;
+                    transition: opacity 110ms ease;
+                }
+                .mac-controls:hover .mac-dot svg {
+                    opacity: 1;
+                }
+                .titlebar[data-os="linux"] .win-controls {
+                    gap: 6px;
+                    padding: 0 10px 0 6px;
+                    align-items: center;
+                }
+                .titlebar[data-os="linux"] .win-btn {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 50%;
+                    background: rgb(255 255 255 / 0.07);
+                }
+                .titlebar[data-os="linux"] .win-btn:hover {
+                    background: rgb(255 255 255 / 0.16);
+                }
+                .titlebar[data-os="linux"] .win-btn.close:hover {
+                    background: #e04f44;
                 }
                 .drag-zone {
                     flex: 1;
@@ -394,6 +493,10 @@ pub const INIT_SCRIPT: &str = r##"
                     align-items: center;
                     gap: 9px;
                     cursor: default;
+                    overflow: hidden;
+                }
+                @media (max-width: 620px) {
+                    .app-title { display: none; }
                 }
                 .brand-icon {
                     width: 18px;
@@ -623,7 +726,18 @@ pub const INIT_SCRIPT: &str = r##"
                 }
                 .sub { font-size: 10.5px; color: var(--rms-muted); text-align: center; }
             </style>
-            <div class="titlebar">
+            <div class="titlebar" id="titlebar" data-os="windows">
+                <div class="mac-controls" id="mac-controls">
+                    <button class="mac-dot close" id="mac-close" title="Close" aria-label="Close window">
+                        <svg viewBox="0 0 10 10"><line x1="2.2" y1="2.2" x2="7.8" y2="7.8"/><line x1="7.8" y1="2.2" x2="2.2" y2="7.8"/></svg>
+                    </button>
+                    <button class="mac-dot min" id="mac-min" title="Minimize" aria-label="Minimize window">
+                        <svg viewBox="0 0 10 10"><line x1="2" y1="5" x2="8" y2="5"/></svg>
+                    </button>
+                    <button class="mac-dot max" id="mac-max" title="Zoom" aria-label="Maximize window">
+                        <svg viewBox="0 0 10 10"><polyline points="5.5 2 8 2 8 4.5"/><polyline points="4.5 8 2 8 2 5.5"/></svg>
+                    </button>
+                </div>
                 <div class="drag-zone" id="drag-zone">
                     <svg class="brand-icon" viewBox="0 0 24 24">
                         <defs>
@@ -686,7 +800,7 @@ pub const INIT_SCRIPT: &str = r##"
                                 <span>Feature Request / Feedback</span>
                                 <span>↗</span>
                             </button>
-                            <div class="sub">RustMySpotify • v0.2.3</div>
+                            <div class="sub">RustMySpotify • v0.2.4</div>
                         </div>
                     </div>
                     <div class="divider"></div>
@@ -705,6 +819,10 @@ pub const INIT_SCRIPT: &str = r##"
             </div>
         `;
 
+        const titlebar = shadow.getElementById('titlebar');
+        const macClose = shadow.getElementById('mac-close');
+        const macMin = shadow.getElementById('mac-min');
+        const macMax = shadow.getElementById('mac-max');
         const dragZone = shadow.getElementById('drag-zone');
         const appTitle = shadow.getElementById('app-title');
         const toast = shadow.getElementById('toast');
@@ -741,6 +859,7 @@ pub const INIT_SCRIPT: &str = r##"
         };
 
         const render = () => {
+            titlebar.dataset.os = state.platformOs;
             const rawTitle = (document.title || '').trim();
             appTitle.textContent = !rawTitle || /Spotify\s*[–-]\s*Web Player/i.test(rawTitle)
                 ? 'Spotify'
@@ -812,6 +931,9 @@ pub const INIT_SCRIPT: &str = r##"
         minBtn.addEventListener('click', () => window.ipc?.postMessage('win:minimize'));
         maxBtn.addEventListener('click', () => window.ipc?.postMessage('win:maximize'));
         closeBtn.addEventListener('click', () => window.ipc?.postMessage('win:close'));
+        macMin.addEventListener('click', () => window.ipc?.postMessage('win:minimize'));
+        macMax.addEventListener('click', () => window.ipc?.postMessage('win:maximize'));
+        macClose.addEventListener('click', () => window.ipc?.postMessage('win:close'));
 
         updBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -906,6 +1028,7 @@ pub const INIT_SCRIPT: &str = r##"
             if (typeof next.spotdlEnabled === 'boolean') state.spotdlEnabled = next.spotdlEnabled;
             if (typeof next.spotdlAvailable === 'boolean') state.spotdlAvailable = next.spotdlAvailable;
             if (typeof next.accountTier === 'string' && next.accountTier) state.accountTier = next.accountTier;
+            if (typeof next.platformOs === 'string' && next.platformOs) state.platformOs = next.platformOs;
             if (typeof next.toast === 'string' && next.toast) showToast(next.toast);
             if (!state.nativeMixer && !inAdBreak) {
                 trackedMedia.forEach((el) => {
@@ -1019,8 +1142,15 @@ pub fn build_sync_state_script(
     let upd_escaped = upd.replace('\\', "\\\\").replace('"', "\\\"");
     let tier_escaped = account_tier.replace('\\', "\\\\").replace('"', "\\\"");
     let native_mixer = cfg!(target_os = "windows");
+    let platform_os = if cfg!(target_os = "macos") {
+        "macos"
+    } else if cfg!(target_os = "windows") {
+        "windows"
+    } else {
+        "linux"
+    };
     format!(
-        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer},spotdlEnabled:{spotdl_enabled},spotdlAvailable:{spotdl_available},accountTier:\"{tier_escaped}\"}});"
+        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer},spotdlEnabled:{spotdl_enabled},spotdlAvailable:{spotdl_available},accountTier:\"{tier_escaped}\",platformOs:\"{platform_os}\"}});"
     )
 }
 
@@ -1209,6 +1339,6 @@ mod tests {
         assert!(css_script.contains("rustmyspotify-cosmetic-css"));
         let sync = build_sync_state_script(true, 12, 80, false, true, Some("0.2.0"), true, true, "premium");
         assert!(sync.starts_with("window.__rmsSync?.({shield:true,blocked:12,volume:80,muted:false,maximized:true,updateVersion:\"0.2.0\",nativeMixer:"));
-        assert!(sync.contains("spotdlEnabled:true,spotdlAvailable:true,accountTier:\"premium\""));
+        assert!(sync.contains("spotdlEnabled:true,spotdlAvailable:true,accountTier:\"premium\",platformOs:"));
     }
 }
