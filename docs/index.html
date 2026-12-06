@@ -4,39 +4,34 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
-  <title>RustMySpotify — Lightweight Native Spotify Desktop Client in Rust</title>
-  <meta name="description" content="A fast, low-memory desktop Spotify client written in Rust using native WebView2, WKWebView, and WebKitGTK. Includes Brave-powered ad blocking, per-app volume mixer, taskbar controls, spotdl downloads, and automatic GitHub updates." />
-  <meta name="keywords" content="RustMySpotify, Spotify Rust client, lightweight Spotify desktop app, Spotify ad blocker desktop, WebView2 Spotify, WKWebView Spotify, WebKitGTK Spotify, spotdl client" />
+  <title>RustMySpotify — Native Desktop Spotify Client in Rust</title>
+  <meta name="description" content="Fast, low-overhead desktop Spotify wrapper built in Rust using WebView2, WKWebView, and WebKitGTK. Includes Brave ad blocking, taskbar controls, per-app volume mixer, spotdl integration, and automatic GitHub updates." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://rustmyspotify.pages.dev/" />
 
-  <!-- Open Graph & Social Previews -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="RustMySpotify" />
-  <meta property="og:title" content="RustMySpotify — Spotify Desktop Client Forged in Rust" />
-  <meta property="og:description" content="Zero Chromium bloat. Native WebView2 / WKWebView / WebKitGTK desktop shell with dual-layer ad blocking, taskbar hover controls, per-app volume, spotdl downloads, and auto-updates." />
+  <meta property="og:title" content="RustMySpotify — Native Desktop Spotify Client in Rust" />
+  <meta property="og:description" content="Spotify inside your OS native webview. Brave ad blocking, per-app audio mixer, taskbar controls, spotdl downloads, and automatic updates." />
   <meta property="og:url" content="https://rustmyspotify.pages.dev/" />
   <meta property="og:image" content="https://rustmyspotify.pages.dev/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="RustMySpotify desktop window with rusted Spotify badge and custom playback controls" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="RustMySpotify — Spotify Desktop Client Forged in Rust" />
-  <meta name="twitter:description" content="Lightweight native Spotify wrapper in Rust for Windows, macOS, and Linux with built-in ad blocking and per-app audio controls." />
+  <meta name="twitter:title" content="RustMySpotify — Native Desktop Spotify Client in Rust" />
+  <meta name="twitter:description" content="Lightweight native Spotify client for Windows, macOS, and Linux without bundled Chromium overhead." />
   <meta name="twitter:image" content="https://rustmyspotify.pages.dev/og-image.png" />
 
   <link rel="icon" type="image/svg+xml" href="assets/logo-rusted.svg" />
   <link rel="apple-touch-icon" href="assets/logo-rusted.png" />
 
-  <!-- Display + UI Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="styles.css" />
 
-  <!-- Structured Data (SEO + GEO) -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -45,7 +40,6 @@
         "@type": "SoftwareApplication",
         "name": "RustMySpotify",
         "applicationCategory": "MultimediaApplication",
-        "applicationSubCategory": "MusicStreamingClient",
         "operatingSystem": "Windows 10, Windows 11, macOS 12+, Linux x64",
         "softwareVersion": "0.2.0",
         "license": "https://opensource.org/licenses/MIT",
@@ -53,33 +47,25 @@
         "downloadUrl": "https://github.com/yvs1n/rustmyspotify/releases/latest",
         "codeRepository": "https://github.com/yvs1n/rustmyspotify",
         "screenshot": "https://rustmyspotify.pages.dev/assets/screenshot-main.png",
-        "description": "Lightweight desktop Spotify client built in Rust using native WebView2 (Windows), WKWebView (macOS), and WebKitGTK (Linux), with dual-layer ad blocking, OS media controls, per-app volume mixer, spotdl integration, and automatic GitHub release updates."
+        "description": "Lightweight desktop Spotify client written in Rust backed by WebView2, WKWebView, and WebKitGTK with Brave ad blocking, taskbar controls, per-app volume control, spotdl launcher, and automatic GitHub release updates."
       },
       {
         "@type": "FAQPage",
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Why build RustMySpotify with native webviews instead of Electron?",
+            "name": "Why use native OS webviews instead of Electron?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Electron bundles a full copy of Chromium and Node.js inside every app. RustMySpotify compiles to a single Rust binary backed by the web runtime already present on your operating system: WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux."
+              "text": "Windows, macOS, and Linux already ship WebView2, WKWebView, and WebKitGTK. RustMySpotify binds directly to the host runtime so you do not duplicate another Chromium binary."
             }
           },
           {
             "@type": "Question",
-            "name": "How does ad blocking work in RustMySpotify?",
+            "name": "How does Brave ad blocking work inside RustMySpotify?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "RustMySpotify runs Brave's Rust adblock filter engine at the native network layer to cancel ad, telemetry, and tracker requests before they load, paired with client-side CSS hiding and automatic ad-segment skipping."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Which operating systems are supported in prebuilt releases?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "GitHub Releases publish binaries for Windows x64, macOS Apple Silicon (ARM64), macOS Intel (x64), and Linux x64, along with SHA256 checksums."
+              "text": "Requests pass through Brave's Rust adblock filter engine serialized to disk. Ad hosts and Spotify ad endpoints are canceled before downloading, with client-side audio skip fallback."
             }
           },
           {
@@ -87,15 +73,7 @@
             "name": "How do automatic updates verify downloaded binaries?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "At startup, RustMySpotify checks the latest GitHub Release tag against the compiled Cargo version, verifies that the downloaded payload matches the target executable format before staging, and swaps the binary atomically on exit."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "How does the spotdl download button work?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Clicking the download icon in the custom titlebar opens a native folder picker for the active Spotify track, album, or playlist URL, then launches your terminal running spotdl inside the chosen directory."
+              "text": "At startup, RustMySpotify queries GitHub Releases, verifies the executable format header for the host OS (PE, Mach-O, ELF), stages it next to the executable, and performs the atomic swap on exit."
             }
           }
         ]
@@ -105,463 +83,441 @@
   </script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
-  <div class="stage-backdrop" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">Skip to content</a>
 
+  <!-- 12-Col Navigation -->
   <header class="site-header">
-    <div class="nav-inner">
-      <a class="brand-lockup" href="#top">
-        <img class="brand-logo" src="assets/logo-rusted.svg" alt="" width="36" height="36" />
-        <span>RustMySpotify</span>
-        <span class="version-chip" data-latest-version>v0.2.0</span>
+    <div class="grid-12 header-grid">
+      <a class="brand-cell" href="#top">
+        <img class="brand-mark" src="assets/logo-rusted.svg" alt="" width="28" height="28" />
+        <span class="brand-name">RustMySpotify</span>
+        <span class="version-pill tabular" data-latest-version>v0.2.0</span>
       </a>
 
-      <nav class="nav-links" aria-label="Primary navigation">
+      <nav class="nav-cell" aria-label="Primary navigation">
+        <a href="#anatomy">Anatomy</a>
+        <a href="#controls">Controls</a>
         <a href="#downloads">Downloads</a>
-        <a href="#features">Features</a>
-        <a href="#architecture">Architecture</a>
         <a href="#faq">FAQ</a>
-        <a href="https://github.com/yvs1n/rustmyspotify" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/yvs1n/rustmyspotify" target="_blank" rel="noopener noreferrer">Source</a>
       </nav>
 
-      <div class="nav-actions">
+      <div class="actions-cell">
         <button
           type="button"
-          class="btn-circle-icon"
+          class="icon-btn"
           id="motionToggleBtn"
           aria-pressed="false"
-          aria-label="Pause page animations"
-          title="Pause or resume animations"
+          aria-label="Pause indicator motion"
+          title="Pause or resume motion"
         >
-          <svg class="icon-regular swap-icon" data-icon-pause viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="blur-swap" data-icon-pause width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
             <rect x="6" y="4" width="4" height="16" rx="1"></rect>
             <rect x="14" y="4" width="4" height="16" rx="1"></rect>
           </svg>
-          <svg class="icon-regular swap-icon is-hidden" data-icon-play viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="blur-swap is-hidden" data-icon-play width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true">
             <polygon points="6 4 20 12 6 20 6 4"></polygon>
           </svg>
         </button>
 
-        <a class="btn btn-primary btn-compact" href="#downloads" id="navDownloadBtn">
-          Get Client
-        </a>
+        <a class="btn btn-signal" href="#downloads">Download</a>
       </div>
     </div>
   </header>
 
-  <main id="main-content">
-    <!-- Hero Split Screen -->
-    <section class="hero container" id="top">
-      <div class="hero-grid">
-        <div>
-          <div class="hero-eyebrow">
-            <span class="eq-bars" aria-hidden="true">
-              <span></span><span></span><span></span><span></span>
-            </span>
-            <span>Rust 2024 • Windows • macOS • Linux</span>
+  <main id="main">
+    <!-- Hero: Restrained Top Row + 12-Col Product Centerpiece -->
+    <section class="hero-section" id="top">
+      <div class="grid-12 hero-meta-row">
+        <div class="hero-headline-col">
+          <div class="hero-kicker">
+            <span class="eq-meter" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>Native WebView Client • Rust 2024</span>
           </div>
-
           <h1 class="hero-title">
-            Spotify Desktop.
-            <span class="accent-rust-text">Forged In Rust.</span>
+            Spotify desktop, <em>without shipping Chromium twice.</em>
           </h1>
+        </div>
 
+        <div class="hero-cta-col">
           <p class="hero-lead">
-            Skip the second Chromium install. RustMySpotify runs Open Spotify inside your OS native webview—<strong>WebView2</strong>, <strong>WKWebView</strong>, or <strong>WebKitGTK</strong>—with dual-layer ad blocking, taskbar controls, a per-app volume slider, and one-click <code>spotdl</code> downloads.
+            A single Rust executable running Spotify inside WebView2, WKWebView, or WebKitGTK—with Brave ad blocking, taskbar controls, per-app volume, and <code>spotdl</code> downloads built in.
           </p>
-
-          <div class="hero-cta-row">
-            <a class="btn btn-primary" href="#downloads" id="heroDownloadBtn">
-              <svg class="icon-bold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <div class="hero-cta-group">
+            <a class="btn btn-signal" href="#downloads" id="heroPrimaryBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="7 10 12 15 17 10"></polyline>
                 <line x1="12" y1="15" x2="12" y2="3"></line>
               </svg>
-              <span id="heroDownloadLabel">Download v0.2.0</span>
+              <span id="heroPrimaryLabel">Download v0.2.0</span>
             </a>
-
-            <a class="btn btn-ghost" href="https://github.com/yvs1n/rustmyspotify" target="_blank" rel="noopener noreferrer">
-              <svg class="icon-bold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-              </svg>
-              Inspect Source
+            <a class="btn btn-hairline" href="https://github.com/yvs1n/rustmyspotify" target="_blank" rel="noopener noreferrer">
+              GitHub Repo
             </a>
           </div>
+          <span class="hero-target-line tabular" id="detectedTargetLine">Target: detecting platform…</span>
+        </div>
+      </div>
 
-          <p class="hero-subnote" id="detectedOsHint">
-            Detected platform: checking environment...
+      <!-- Dominant 12-Col Interactive Software Stage -->
+      <div class="grid-12">
+        <div class="product-stage-shell">
+          <div class="stage-bar">
+            <div class="stage-id">
+              <img src="assets/logo-rusted.svg" alt="" width="18" height="18" />
+              <span>rustmyspotify.exe • Live Window Frame</span>
+            </div>
+
+            <div class="stage-hotspots" role="group" aria-label="Inspect interface zones">
+              <button type="button" class="hotspot-chip" aria-pressed="true" data-zone="titlebar">01 Custom Titlebar</button>
+              <button type="button" class="hotspot-chip" aria-pressed="false" data-zone="adblock">02 Brave Adblock</button>
+              <button type="button" class="hotspot-chip" aria-pressed="false" data-zone="mixer">03 Per-App Audio</button>
+              <button type="button" class="hotspot-chip" aria-pressed="false" data-zone="spotdl">04 spotdl CLI</button>
+            </div>
+          </div>
+
+          <div class="stage-viewport">
+            <img
+              src="assets/screenshot-main.png"
+              alt="RustMySpotify desktop interface displaying custom titlebar controls, sample playlists, and native player bar"
+              width="1296"
+              height="829"
+              fetchpriority="high"
+              loading="eager"
+            />
+          </div>
+
+          <div class="stage-callout-bar" id="zoneCalloutBar">
+            <div>
+              <strong id="zoneTag">01 / Custom Titlebar</strong>
+              <span id="zoneNote">Borderless native shell merges window controls, live shield count, volume percentage, and one-click download into a single 40px top bar.</span>
+            </div>
+            <span class="version-pill tabular">1296 × 829</span>
+          </div>
+        </div>
+
+        <!-- 12-Col Spec Rail -->
+        <div class="spec-matrix">
+          <div class="spec-cell">
+            <span class="spec-label">01 / Footprint</span>
+            <span class="spec-val tabular">~8 MB Binary</span>
+          </div>
+          <div class="spec-cell">
+            <span class="spec-label">02 / Filter Core</span>
+            <span class="spec-val">Brave Rust adblock</span>
+          </div>
+          <div class="spec-cell">
+            <span class="spec-label">03 / OS Runtimes</span>
+            <span class="spec-val">WebView2 • WKWebView • GTK</span>
+          </div>
+          <div class="spec-cell">
+            <span class="spec-label">04 / Release Stream</span>
+            <span class="spec-val tabular">Atomic GitHub Updates</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 01: 4 / 8 Asymmetric Anatomy Grid -->
+    <section class="section-band" id="anatomy">
+      <div class="grid-12">
+        <div class="rail-sticky">
+          <span class="col-index">01 / Request &amp; Titlebar Layer</span>
+          <h2 class="section-heading">Cuts ads and telemetry before the page downloads them.</h2>
+          <p class="section-copy">
+            Every request routes through Brave’s compiled filter engine stored in a flatbuffer cache on disk, paired with artwork URL downscaling to keep desktop RAM flat.
+          </p>
+        </div>
+
+        <div class="work-span-8">
+          <div class="module-surface">
+            <img
+              class="controls-shot"
+              src="assets/screenshot-controls.png"
+              alt="Zoomed RustMySpotify titlebar capsule alongside Brave adblock telemetry and spotdl status"
+              width="960"
+              height="300"
+              loading="lazy"
+            />
+          </div>
+
+          <div class="bento-8">
+            <div class="bento-filter">
+              <div class="panel-eyebrow">
+                <span>Runtime Defense Layers</span>
+                <span class="badge-pass tabular">FLATBUFFER CACHED</span>
+              </div>
+              <div class="filter-list">
+                <div class="filter-row">
+                  <span>Network Request Cancellation</span>
+                  <span class="badge-pass">0 KB FETCHED</span>
+                </div>
+                <div class="filter-row">
+                  <span>Regional Audio Ad Mute &amp; Skip</span>
+                  <span class="badge-pass">DOM WATCHER</span>
+                </div>
+                <div class="filter-row">
+                  <span>Serialized Filter Cache on Disk</span>
+                  <span class="badge-rust">&lt; 2 MS LOAD</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bento-spotdl">
+              <div class="panel-eyebrow">
+                <span>spotdl Hook</span>
+                <span class="badge-rust">CLI</span>
+              </div>
+              <div class="cli-snippet">
+                <div>$ spotdl --output ~/Music</div>
+                <div class="cmd-accent">"open.spotify.com/playlist/..."</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 02: 7 / 5 Asymmetric Console Grid -->
+    <section class="section-band" id="controls">
+      <div class="grid-12">
+        <div class="split-7">
+          <div class="console-panel">
+            <div class="panel-eyebrow">
+              <span>02 / Interactive Hardware &amp; Mixer Bridge</span>
+              <span class="badge-pass tabular">0ms SYNC</span>
+            </div>
+
+            <div class="mixer-box">
+              <div class="mixer-head">
+                <label for="mixerRangeInput">Application Audio Session</label>
+                <span class="mixer-val tabular" id="mixerValueReadout">82%</span>
+              </div>
+              <input
+                id="mixerRangeInput"
+                class="mixer-range"
+                type="range"
+                min="0"
+                max="100"
+                value="82"
+                aria-label="Preview per-app volume level"
+              />
+            </div>
+
+            <div class="taskbar-bar">
+              <div class="taskbar-info">
+                <img src="assets/logo-rusted.svg" alt="" width="30" height="30" />
+                <div>
+                  <strong id="trackTitleDemo">Oxidized Signal — Analog Echo</strong>
+                  <span class="tabular" id="trackTimerDemo">PLAYING • 01:42 / 03:18</span>
+                </div>
+              </div>
+
+              <div class="taskbar-actions">
+                <button type="button" class="thumb-circle" id="btnPrevDemo" aria-label="Previous sample track">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="19 20 9 12 19 4 19 20"></polygon>
+                    <line x1="5" y1="19" x2="5" y2="5"></line>
+                  </svg>
+                </button>
+                <button type="button" class="thumb-circle is-primary" id="btnPlayDemo" aria-label="Toggle sample playback">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                  </svg>
+                </button>
+                <button type="button" class="thumb-circle" id="btnNextDemo" aria-label="Next sample track">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="5 4 15 12 5 20 5 4"></polygon>
+                    <line x1="19" y1="5" x2="19" y2="19"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-5">
+          <div class="console-panel">
+            <div>
+              <span class="col-index">03 / Package Footprint</span>
+              <h2 class="section-heading" style="font-size:1.55rem;">Compiled binary vs bundled runtime.</h2>
+              <p class="section-copy">
+                On Windows, volume changes write directly to Core Audio (<code>ISimpleAudioVolume</code>); on macOS and Linux, gain attaches natively to page audio elements.
+              </p>
+            </div>
+
+            <div class="foot-bars">
+              <div>
+                <div class="bar-row-label">
+                  <span>RustMySpotify</span>
+                  <span class="tabular">~8 MB</span>
+                </div>
+                <div class="bar-rail" aria-hidden="true"><div class="bar-fill-rust"></div></div>
+              </div>
+
+              <div>
+                <div class="bar-row-label">
+                  <span>Electron / Bundled Browser</span>
+                  <span class="tabular">120+ MB</span>
+                </div>
+                <div class="bar-rail" aria-hidden="true"><div class="bar-fill-chromium"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 03: 4 / 8 Multi-OS Release Matrix -->
+    <section class="section-band" id="downloads">
+      <div class="grid-12">
+        <div class="rail-sticky">
+          <span class="col-index">04 / Multi-OS Releases</span>
+          <h2 class="section-heading">Built on GitHub Actions for every desktop.</h2>
+          <p class="section-copy" style="margin-bottom: 1.5rem;">
+            Pick your platform below. Running any older build updates automatically when a newer tag ships.
           </p>
 
-          <div class="spec-ribbon">
-            <div class="spec-stat">
-              <strong>Native Shell</strong>
-              <span>Zero Bundled Browser</span>
-            </div>
-            <div class="spec-stat">
-              <strong>Dual Adblock</strong>
-              <span>Brave Engine + Audio Skip</span>
-            </div>
-            <div class="spec-stat">
-              <strong>Auto-Updater</strong>
-              <span>Atomic GitHub Releases</span>
-            </div>
+          <div class="os-rail" role="tablist" aria-label="Target operating systems">
+            <button type="button" class="os-option" role="tab" aria-selected="true" data-os="windows">
+              <span>Windows x64</span>
+              <small>WebView2</small>
+            </button>
+            <button type="button" class="os-option" role="tab" aria-selected="false" data-os="macos-arm64">
+              <span>macOS Apple Silicon</span>
+              <small>ARM64</small>
+            </button>
+            <button type="button" class="os-option" role="tab" aria-selected="false" data-os="macos-x64">
+              <span>macOS Intel</span>
+              <small>x86_64</small>
+            </button>
+            <button type="button" class="os-option" role="tab" aria-selected="false" data-os="linux-x64">
+              <span>Linux x64</span>
+              <small>WebKitGTK 4.1</small>
+            </button>
           </div>
         </div>
 
-        <div class="hero-stage">
-          <div class="app-frame">
-            <div class="app-frame-topbar">
-              <div class="app-frame-brand">
-                <img src="assets/logo-rusted.svg" alt="" width="20" height="20" />
-                <span>RustMySpotify</span>
+        <div class="work-span-8">
+          <div class="release-stage">
+            <div class="release-top">
+              <div>
+                <h3 id="releaseOsTitle">Windows 10 / 11 (x64)</h3>
+                <span class="hero-target-line tabular" id="releaseOsSubtitle">Microsoft Edge WebView2 runtime • SHA256 verified</span>
               </div>
-              <div class="app-frame-controls">
-                <span class="mini-pill mini-pill-green" title="Live blocked ad & telemetry counter">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                  </svg>
-                  <span id="liveBlockedCount">14</span>
-                </span>
-                <span class="mini-pill">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-                  </svg>
-                  <span id="frameVolumeMirror">100%</span>
-                </span>
+
+              <div class="hero-cta-group">
+                <a class="btn btn-signal" id="releasePrimaryHref" href="https://github.com/yvs1n/rustmyspotify/releases/latest/download/RustMySpotify-win64.zip">
+                  <span id="releasePrimaryText">Download Zip</span>
+                </a>
+                <a class="btn btn-hairline" id="releaseAltHref" href="https://github.com/yvs1n/rustmyspotify/releases/latest/download/rustmyspotify.exe">
+                  <span id="releaseAltText">Direct .exe</span>
+                </a>
               </div>
             </div>
 
-            <div class="app-screen-wrap">
-              <img
-                src="assets/screenshot-main.png"
-                alt="RustMySpotify running on desktop with rusted logo, blocked counter pill, volume slider, spotdl download icon, and Spotify interface"
-                width="1296"
-                height="829"
-                fetchpriority="high"
-                loading="eager"
-              />
+            <div class="release-cmd-row">
+              <code id="releaseVerifyCmd">certutil -hashfile rustmyspotify.exe SHA256</code>
+              <button type="button" class="icon-btn" id="copyCmdBtn" aria-label="Copy verification command" title="Copy command">
+                <svg class="blur-swap" data-copy-idle width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <svg class="blur-swap is-hidden" data-copy-done width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </button>
             </div>
 
-            <div class="rusted-badge-float" aria-hidden="true">
-              <img src="assets/logo-rusted.png" alt="" width="114" height="114" />
+            <div class="release-specs">
+              <div>
+                <span>Archive / Binary</span>
+                <code class="tabular" id="releaseAssetFile">RustMySpotify-win64.zip</code>
+              </div>
+              <div>
+                <span>Host Webview</span>
+                <strong id="releaseRuntimeName">WebView2</strong>
+              </div>
+              <div>
+                <span>Tag Stream</span>
+                <a href="https://github.com/yvs1n/rustmyspotify/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">
+                  <code class="tabular" id="releaseChecksumsLink">v0.2.0 • SHA256SUMS.txt</code>
+                </a>
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Download Deck -->
-    <section class="section container reveal" id="downloads">
-      <div class="section-header">
-        <span class="section-kicker">Cross-Platform Releases</span>
-        <h2 class="section-title">Download for Windows, macOS & Linux.</h2>
-        <p class="section-desc">
-          Prebuilt binaries ship on every tagged release via GitHub Actions, verified with SHA256 checksums, and update themselves automatically inside the app.
-        </p>
-      </div>
-
-      <div class="release-deck">
-        <div class="os-tabs" role="tablist" aria-label="Target operating system">
-          <button type="button" class="os-tab" role="tab" aria-selected="true" data-os="windows">Windows x64</button>
-          <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="macos-arm64">macOS Apple Silicon</button>
-          <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="macos-x64">macOS Intel</button>
-          <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="linux-x64">Linux x64</button>
-        </div>
-
-        <div class="release-panel" id="releasePanel">
-          <div class="release-meta">
-            <h3 id="osHeading">Windows 10 / 11 (x64)</h3>
-            <p id="osDescription">
-              Powered by Microsoft Edge WebView2 (preinstalled on modern Windows). Includes native taskbar thumbnail playback controls and Core Audio per-app volume control.
-            </p>
-            <div class="release-actions">
-              <a class="btn btn-primary" id="osDownloadLink" href="https://github.com/yvs1n/rustmyspotify/releases/latest/download/RustMySpotify-win64.zip">
-                Download Zip
-              </a>
-              <a class="btn btn-ghost" id="osAltLink" href="https://github.com/yvs1n/rustmyspotify/releases/latest">
-                View All Assets
-              </a>
-            </div>
-          </div>
-
-          <div class="release-notes-box">
-            <div class="code-label">
-              <span>Quick Verify / Install</span>
-              <span id="osTagLabel">v0.2.0</span>
-            </div>
-            <code class="code-line" id="osCommandSnippet">certutil -hashfile rustmyspotify.exe SHA256</code>
-            <ul class="asset-meta-list">
-              <li><span>Runtime</span> <code id="osRuntime">WebView2 (system)</code></li>
-              <li><span>Primary Asset</span> <code id="osAssetName">RustMySpotify-win64.zip</code></li>
-              <li><span>Checksums</span> <a href="https://github.com/yvs1n/rustmyspotify/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer"><code>SHA256SUMS.txt</code></a></li>
-            </ul>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Zig-Zag Feature Rows -->
-    <section class="section container" id="features">
-      <div class="section-header reveal">
-        <span class="section-kicker">Crafted For Daily Listening</span>
-        <h2 class="section-title">Everything Spotify's web player misses, wired directly into your OS.</h2>
-      </div>
+    <!-- Section 04: 4 / 8 FAQ -->
+    <section class="section-band" id="faq">
+      <div class="grid-12">
+        <div class="rail-sticky">
+          <span class="col-index">05 / Verification Notes</span>
+          <h2 class="section-heading">Common questions, answered directly.</h2>
+        </div>
 
-      <div class="zigzag-stack">
-        <!-- Row 1: Adblock + Titlebar Controls (Text Left, Real Screenshot Right) -->
-        <article class="feature-row reveal">
-          <div class="feature-copy">
-            <span class="feature-num">01 / Dual-Layer Filter</span>
-            <h3>Blocks trackers and skips Spotify audio ads automatically.</h3>
-            <p>
-              Instead of relying on brittle browser extensions, RustMySpotify embeds Brave's Rust <code>adblock</code> engine inside the native request pipeline—dropping telemetry, beacon pings, and Spotify ad requests before they download.
-            </p>
-            <ul class="feature-bullets">
-              <li>
-                <svg class="icon-regular" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12"></polyline>
+        <div class="work-span-8">
+          <div class="faq-stack">
+            <details class="faq-row">
+              <summary>
+                <span>Why native OS webviews instead of bundling Chromium?</span>
+                <svg class="faq-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
-                <span>Native URL-level blocking with optional live shield counter in the titlebar</span>
-              </li>
-              <li>
-                <svg class="icon-regular" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-                <span>Runtime audio muting &amp; scrub fallback when regional ad streams slip past DNS</span>
-              </li>
-              <li>
-                <svg class="icon-regular" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-                <span>Artwork request optimization shrinks oversized <code>i.scdn.co</code> covers to save RAM</span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="feature-visual">
-            <div class="feature-card">
-              <img
-                src="assets/screenshot-controls.png"
-                alt="RustMySpotify custom titlebar showcase with shield telemetry, Brave adblock rule feed, direct volume slider, and spotdl trigger"
-                width="960"
-                height="300"
-                loading="lazy"
-              />
-              <p class="feature-caption">Custom titlebar capsule, Brave adblock filter telemetry, artwork scaling, and quick-action status.</p>
-            </div>
-          </div>
-        </article>
-
-        <!-- Row 2: Media Controls & Per-App Volume (Interactive Visual Left, Text Right) -->
-        <article class="feature-row is-reversed reveal">
-          <div class="feature-copy">
-            <span class="feature-num">02 / Taskbar &amp; Mixer</span>
-            <h3>Control volume and playback without switching windows.</h3>
-            <p>
-              Hover the Windows taskbar icon for instant Previous, Play/Pause, Next, and Mute buttons—just like Spotify's native desktop build. Adjust app volume independently via Core Audio on Windows or direct media gain on macOS and Linux.
-            </p>
-            <ul class="feature-bullets">
-              <li>
-                <svg class="icon-regular" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-                <span>Hardware media keys &amp; OS taskbar thumbnail toolbar integration</span>
-              </li>
-              <li>
-                <svg class="icon-regular" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-                <span>Remembers your exact window position, size, and mixer volume across restarts</span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="feature-visual">
-            <div class="feature-card mixer-demo">
-              <div class="mixer-row">
-                <div class="mixer-header">
-                  <label for="interactiveVolumeSlider">Per-App Mixer Level</label>
-                  <span class="mixer-readout" id="mixerReadout">82%</span>
-                </div>
-                <input
-                  id="interactiveVolumeSlider"
-                  class="mixer-slider"
-                  type="range"
-                  min="0"
-                  max="100"
-                  value="82"
-                  aria-label="Preview per-app volume level"
-                />
+              </summary>
+              <div class="faq-content">
+                Windows, macOS, and Linux already maintain WebView2, WKWebView, and WebKitGTK on disk. Reusing those runtimes removes redundant 100 MB+ Chromium copies from every update.
               </div>
+            </details>
 
-              <div class="taskbar-thumb">
-                <div class="taskbar-track">
-                  <img src="assets/logo-rusted.svg" alt="" width="34" height="34" />
-                  <div>
-                    <strong>Taskbar Hover Bar</strong>
-                    <span id="demoPlaybackState">Playing • 24ms WebView bridge</span>
-                  </div>
-                </div>
-                <div class="taskbar-btns">
-                  <button type="button" class="thumb-btn" id="demoPrevBtn" aria-label="Previous track preview">
-                    <svg class="icon-regular" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polygon points="19 20 9 12 19 4 19 20"></polygon>
-                      <line x1="5" y1="19" x2="5" y2="5"></line>
-                    </svg>
-                  </button>
-                  <button type="button" class="thumb-btn is-play" id="demoPlayBtn" aria-label="Toggle playback preview">
-                    <svg class="icon-bold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect x="6" y="4" width="4" height="16"></rect>
-                      <rect x="14" y="4" width="4" height="16"></rect>
-                    </svg>
-                  </button>
-                  <button type="button" class="thumb-btn" id="demoNextBtn" aria-label="Next track preview">
-                    <svg class="icon-regular" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polygon points="5 4 15 12 5 20 5 4"></polygon>
-                      <line x1="19" y1="5" x2="19" y2="19"></line>
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <!-- Row 3: Architecture & spotdl (Text Left, Benchmark + Terminal Right) -->
-        <article class="feature-row reveal" id="architecture">
-          <div class="feature-copy">
-            <span class="feature-num">03 / Rust Core + spotdl</span>
-            <h3>Built for low overhead and offline playlists.</h3>
-            <p>
-              Rust handles window creation, icon rendering, settings persistence, GitHub release verification, and filter compilation natively. Need a playlist offline? Hit the titlebar download button, pick a folder, and RustMySpotify launches <code>spotdl</code> for that exact track or playlist URL.
-            </p>
-            <ul class="feature-bullets">
-              <li>
-                <svg class="icon-regular" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12"></polyline>
+            <details class="faq-row">
+              <summary>
+                <span>How does RustMySpotify verify self-updates before swapping binaries?</span>
+                <svg class="faq-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
-                <span>Pre-flights <code>spotdl</code> in PATH / Python Scripts before launching a terminal</span>
-              </li>
-              <li>
-                <svg class="icon-regular" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12"></polyline>
+              </summary>
+              <div class="faq-content">
+                After comparing Cargo’s compiled version against GitHub Releases, the updater checks the binary header magic bytes (<code>MZ</code> PE on Windows, Mach-O on macOS, ELF on Linux) before staging the replacement file.
+              </div>
+            </details>
+
+            <details class="faq-row">
+              <summary>
+                <span>What is required for one-click spotdl track or playlist downloads?</span>
+                <svg class="faq-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
-                <span>Atomic background self-updates swap the executable cleanly on app exit</span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="feature-visual">
-            <div class="feature-card bench-stack">
-              <div class="bench-item">
-                <div class="bench-top">
-                  <span>RustMySpotify (Native WebView Binary)</span>
-                  <span>~8 MB binary</span>
-                </div>
-                <div class="bench-track" aria-hidden="true">
-                  <div class="bench-fill is-rust"></div>
-                </div>
+              </summary>
+              <div class="faq-content">
+                Install <code>spotdl</code> via <code>pip install spotdl</code> alongside FFmpeg. Clicking Download in the custom titlebar opens your OS folder selector and spawns a terminal directly in the selected directory.
               </div>
-
-              <div class="bench-item">
-                <div class="bench-top">
-                  <span>Electron / Bundled Chromium Wrappers</span>
-                  <span>120+ MB bundle</span>
-                </div>
-                <div class="bench-track" aria-hidden="true">
-                  <div class="bench-fill is-electron"></div>
-                </div>
-              </div>
-
-              <div class="terminal-preview" role="region" aria-label="Example spotdl integration terminal output">
-                <div><span class="t-rust">[RustMySpotify]</span> Opening folder picker for playlist...</div>
-                <div><span class="t-cmd">&gt; spotdl "https://open.spotify.com/playlist/37i9dQ..."</span></div>
-                <div>Downloading tracks directly to selected Music directory</div>
-              </div>
-            </div>
+            </details>
           </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section class="section container reveal" id="faq">
-      <div class="section-header">
-        <span class="section-kicker">Technical FAQ</span>
-        <h2 class="section-title">How it works under the hood.</h2>
-      </div>
-
-      <div class="faq-list">
-        <details class="faq-item">
-          <summary>
-            <span>Why native WebViews instead of shipping Chromium like Electron?</span>
-            <svg class="icon-bold faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
-          </summary>
-          <div class="faq-body">
-            Windows, macOS, and Linux already maintain hardware-accelerated web runtimes on your system (WebView2, WKWebView, WebKitGTK). Reusing the OS runtime avoids duplicating hundreds of megabytes of browser binaries and keeps startup instantaneous.
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>
-            <span>How does the dual-layer Spotify ad blocker stay fast?</span>
-            <svg class="icon-bold faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
-          </summary>
-          <div class="faq-body">
-            RustMySpotify uses Brave's Rust <code>adblock</code> engine serialized into a cached flatbuffer on disk so startup rule loading takes milliseconds. Ad hosts and Spotify ad telemetry endpoints are canceled before the network layer fetches them, backed by lightweight DOM cleanup.
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>
-            <span>How do automatic GitHub updates keep binaries safe?</span>
-            <svg class="icon-bold faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
-          </summary>
-          <div class="faq-body">
-            On launch, RustMySpotify checks <code>releases/latest</code> for a newer SemVer tag, fetches the exact binary matching your OS and CPU architecture over HTTPS, validates the executable magic header (MZ PE on Windows, Mach-O on macOS, ELF on Linux), stages it beside the running app, and performs the atomic swap on exit.
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>
-            <span>What do I need installed to use the download button?</span>
-            <svg class="icon-bold faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
-          </summary>
-          <div class="faq-body">
-            Install <code>spotdl</code> once via <code>pip install spotdl</code> and ensure FFmpeg is available. Whenever you open any track, album, or playlist in RustMySpotify, click the download button in the top bar, choose a destination folder, and <code>spotdl</code> runs in a clean terminal window.
-          </div>
-        </details>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer container">
-    <div class="footer-grid">
-      <div class="brand-lockup">
-        <img class="brand-logo" src="assets/logo-rusted.svg" alt="" width="32" height="32" />
-        <span>RustMySpotify</span>
+  <footer class="site-footer">
+    <div class="grid-12">
+      <div class="footer-left">
+        <div class="brand-cell">
+          <img class="brand-mark" src="assets/logo-rusted.svg" alt="" width="24" height="24" />
+          <span class="brand-name">RustMySpotify</span>
+        </div>
+        <p class="footer-note">MIT open-source client by yvs1n. Not affiliated with Spotify AB.</p>
       </div>
 
-      <div class="footer-links">
-        <a href="https://github.com/yvs1n/rustmyspotify" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+      <div class="footer-right">
+        <a href="https://github.com/yvs1n/rustmyspotify" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/yvs1n/rustmyspotify/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-        <a href="https://github.com/yvs1n/rustmyspotify/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
         <a href="llms.txt">llms.txt</a>
       </div>
     </div>
-
-    <p class="footer-disclaimer">
-      Open-source project by yvs1n. Not affiliated with, endorsed by, or sponsored by Spotify AB. Streams open.spotify.com inside your system's native webview runtime.
-    </p>
   </footer>
 
   <script src="app.js" defer></script>

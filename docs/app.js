@@ -1,248 +1,246 @@
 (() => {
   const REPO = 'yvs1n/rustmyspotify';
   const RELEASES_API = `https://api.github.com/repos/${REPO}/releases/latest`;
-  const RELEASE_DL_BASE = `https://github.com/${REPO}/releases/latest/download`;
+  const DL_BASE = `https://github.com/${REPO}/releases/latest/download`;
 
-  const PLATFORM_DATA = {
-    windows: {
-      heading: 'Windows 10 / 11 (x64)',
-      description:
-        'Powered by Microsoft Edge WebView2 (preinstalled on modern Windows). Includes native taskbar thumbnail playback controls and Core Audio per-app volume control.',
-      btnLabel: 'Download Win64 Zip',
-      href: `${RELEASE_DL_BASE}/RustMySpotify-win64.zip`,
-      altLabel: 'Direct .exe Binary',
-      altHref: `${RELEASE_DL_BASE}/rustmyspotify.exe`,
-      command: 'certutil -hashfile rustmyspotify.exe SHA256',
-      runtime: 'WebView2 (system)',
-      assetName: 'RustMySpotify-win64.zip',
-      assetKeys: ['RustMySpotify-win64.zip', 'rustmyspotify.exe']
+  const ZONE_COPY = {
+    titlebar: {
+      tag: '01 / Custom Titlebar',
+      note: 'Borderless native shell merges window controls, live shield count, volume percentage, and one-click download into a single 40px top bar.'
     },
-    'macos-arm64': {
-      heading: 'macOS Apple Silicon (ARM64)',
-      description:
-        'Built natively for M-series Macs using Apple WKWebView, native AppleScript folder selection, Terminal spotdl runner, and Mach-O self-updating.',
-      btnLabel: 'Download macOS ARM64',
-      href: `${RELEASE_DL_BASE}/RustMySpotify-macos-arm64.tar.gz`,
-      altLabel: 'All Release Assets',
-      altHref: `https://github.com/${REPO}/releases/latest`,
-      command: 'tar -xzf RustMySpotify-macos-arm64.tar.gz && open RustMySpotify.app',
-      runtime: 'WKWebView (system)',
-      assetName: 'RustMySpotify-macos-arm64.tar.gz',
-      assetKeys: ['RustMySpotify-macos-arm64.tar.gz', 'rustmyspotify-macos-arm64']
+    adblock: {
+      tag: '02 / Brave Adblock',
+      note: 'Compiled Rust filter lists cancel tracker pings and ad requests at the WebView network boundary before responses buffer.'
     },
-    'macos-x64': {
-      heading: 'macOS Intel (x86_64)',
-      description:
-        'Native x86_64 binary for Intel Macs powered by WKWebView with full dual-layer ad blocking and automatic GitHub release updates.',
-      btnLabel: 'Download macOS Intel',
-      href: `${RELEASE_DL_BASE}/RustMySpotify-macos-x64.tar.gz`,
-      altLabel: 'All Release Assets',
-      altHref: `https://github.com/${REPO}/releases/latest`,
-      command: 'tar -xzf RustMySpotify-macos-x64.tar.gz && open RustMySpotify.app',
-      runtime: 'WKWebView (system)',
-      assetName: 'RustMySpotify-macos-x64.tar.gz',
-      assetKeys: ['RustMySpotify-macos-x64.tar.gz', 'rustmyspotify-macos-x64']
+    mixer: {
+      tag: '03 / Per-App Audio',
+      note: 'Windows Core Audio ISimpleAudioVolume & cross-platform gain keep volume state persistent across restarts.'
     },
-    'linux-x64': {
-      heading: 'Linux Desktop (x86_64)',
-      description:
-        'Runs natively on X11 and Wayland desktops via GTK3 and WebKitGTK 4.1, complete with zenity/kdialog folder picker and automatic binary replacement.',
-      btnLabel: 'Download Linux Tarball',
-      href: `${RELEASE_DL_BASE}/RustMySpotify-linux-x64.tar.gz`,
-      altLabel: 'All Release Assets',
-      altHref: `https://github.com/${REPO}/releases/latest`,
-      command: 'tar -xzf RustMySpotify-linux-x64.tar.gz && ./rustmyspotify',
-      runtime: 'WebKitGTK 4.1 (system)',
-      assetName: 'RustMySpotify-linux-x64.tar.gz',
-      assetKeys: ['RustMySpotify-linux-x64.tar.gz', 'rustmyspotify-linux-x64']
+    spotdl: {
+      tag: '04 / spotdl CLI',
+      note: 'Detects active track, album, or playlist URL, asks for destination folder natively, and launches spotdl in a terminal.'
     }
   };
 
-  let activeOs = detectOperatingSystem();
-  let latestTag = 'v0.2.0';
-  let liveAssetsByName = {};
+  const PLATFORMS = {
+    windows: {
+      title: 'Windows 10 / 11 (x64)',
+      subtitle: 'Microsoft Edge WebView2 runtime • SHA256 verified',
+      primaryText: 'Download Zip',
+      primaryHref: `${DL_BASE}/RustMySpotify-win64.zip`,
+      altText: 'Direct .exe',
+      altHref: `${DL_BASE}/rustmyspotify.exe`,
+      cmd: 'certutil -hashfile rustmyspotify.exe SHA256',
+      assetFile: 'RustMySpotify-win64.zip',
+      runtime: 'WebView2 (system)',
+      keys: ['RustMySpotify-win64.zip', 'rustmyspotify.exe']
+    },
+    'macos-arm64': {
+      title: 'macOS Apple Silicon (ARM64)',
+      subtitle: 'Apple WKWebView runtime • Mach-O app bundle',
+      primaryText: 'Download ARM64',
+      primaryHref: `${DL_BASE}/RustMySpotify-macos-arm64.tar.gz`,
+      altText: 'All Assets',
+      altHref: `https://github.com/${REPO}/releases/latest`,
+      cmd: 'tar -xzf RustMySpotify-macos-arm64.tar.gz && open RustMySpotify.app',
+      assetFile: 'RustMySpotify-macos-arm64.tar.gz',
+      runtime: 'WKWebView (system)',
+      keys: ['RustMySpotify-macos-arm64.tar.gz']
+    },
+    'macos-x64': {
+      title: 'macOS Intel (x86_64)',
+      subtitle: 'Apple WKWebView runtime • Mach-O x64 bundle',
+      primaryText: 'Download Intel',
+      primaryHref: `${DL_BASE}/RustMySpotify-macos-x64.tar.gz`,
+      altText: 'All Assets',
+      altHref: `https://github.com/${REPO}/releases/latest`,
+      cmd: 'tar -xzf RustMySpotify-macos-x64.tar.gz && open RustMySpotify.app',
+      assetFile: 'RustMySpotify-macos-x64.tar.gz',
+      runtime: 'WKWebView (system)',
+      keys: ['RustMySpotify-macos-x64.tar.gz']
+    },
+    'linux-x64': {
+      title: 'Linux Desktop (x86_64)',
+      subtitle: 'GTK3 + WebKitGTK 4.1 runtime • ELF binary',
+      primaryText: 'Download Tarball',
+      primaryHref: `${DL_BASE}/RustMySpotify-linux-x64.tar.gz`,
+      altText: 'All Assets',
+      altHref: `https://github.com/${REPO}/releases/latest`,
+      cmd: 'tar -xzf RustMySpotify-linux-x64.tar.gz && ./rustmyspotify',
+      assetFile: 'RustMySpotify-linux-x64.tar.gz',
+      runtime: 'WebKitGTK 4.1 (system)',
+      keys: ['RustMySpotify-linux-x64.tar.gz']
+    }
+  };
 
-  function detectOperatingSystem() {
+  let activeOs = detectOs();
+  let latestTag = 'v0.2.0';
+  let liveUrls = {};
+
+  function detectOs() {
     const ua = navigator.userAgent.toLowerCase();
-    const platform = (navigator.platform || '').toLowerCase();
-    if (ua.includes('windows') || platform.startsWith('win')) return 'windows';
-    if (ua.includes('mac') || platform.includes('mac')) {
+    const p = (navigator.platform || '').toLowerCase();
+    if (ua.includes('windows') || p.startsWith('win')) return 'windows';
+    if (ua.includes('mac') || p.startsWith('mac')) {
       return ua.includes('arm') || ua.includes('apple') ? 'macos-arm64' : 'macos-x64';
     }
     if (ua.includes('linux')) return 'linux-x64';
     return 'windows';
   }
 
-  function renderOsPanel(osKey) {
-    activeOs = osKey in PLATFORM_DATA ? osKey : 'windows';
-    const data = PLATFORM_DATA[activeOs];
+  function renderPlatform(osKey) {
+    activeOs = osKey in PLATFORMS ? osKey : 'windows';
+    const data = PLATFORMS[activeOs];
 
-    document.querySelectorAll('.os-tab').forEach((tab) => {
-      const selected = tab.dataset.os === activeOs;
-      tab.setAttribute('aria-selected', String(selected));
+    document.querySelectorAll('.os-option').forEach((btn) => {
+      btn.setAttribute('aria-selected', String(btn.dataset.os === activeOs));
     });
 
-    const primaryUrl = liveAssetsByName[data.assetKeys[0]] || data.href;
-    const altUrl = (data.assetKeys[1] && liveAssetsByName[data.assetKeys[1]]) || data.altHref;
+    const primaryUrl = liveUrls[data.keys[0]] || data.primaryHref;
+    const altUrl = (data.keys[1] && liveUrls[data.keys[1]]) || data.altHref;
 
-    document.getElementById('osHeading').textContent = data.heading;
-    document.getElementById('osDescription').textContent = data.description;
-    document.getElementById('osDownloadLink').textContent = data.btnLabel;
-    document.getElementById('osDownloadLink').href = primaryUrl;
-    document.getElementById('osAltLink').textContent = data.altLabel;
-    document.getElementById('osAltLink').href = altUrl;
-    document.getElementById('osCommandSnippet').textContent = data.command;
-    document.getElementById('osRuntime').textContent = data.runtime;
-    document.getElementById('osAssetName').textContent = data.assetName;
-    document.getElementById('osTagLabel').textContent = latestTag;
+    document.getElementById('releaseOsTitle').textContent = data.title;
+    document.getElementById('releaseOsSubtitle').textContent = data.subtitle;
+    document.getElementById('releasePrimaryText').textContent = data.primaryText;
+    document.getElementById('releasePrimaryHref').href = primaryUrl;
+    document.getElementById('releaseAltText').textContent = data.altText;
+    document.getElementById('releaseAltHref').href = altUrl;
+    document.getElementById('releaseVerifyCmd').textContent = data.cmd;
+    document.getElementById('releaseAssetFile').textContent = data.assetFile;
+    document.getElementById('releaseRuntimeName').textContent = data.runtime;
+    document.getElementById('releaseChecksumsLink').textContent = `${latestTag} • SHA256SUMS.txt`;
 
-    const heroBtn = document.getElementById('heroDownloadBtn');
-    const heroLabel = document.getElementById('heroDownloadLabel');
+    const heroBtn = document.getElementById('heroPrimaryBtn');
+    const heroLabel = document.getElementById('heroPrimaryLabel');
+    const targetLine = document.getElementById('detectedTargetLine');
     if (heroBtn && heroLabel) {
       heroBtn.href = primaryUrl;
-      heroLabel.textContent = `${data.btnLabel} (${latestTag})`;
+      heroLabel.textContent = `${data.primaryText} (${latestTag})`;
     }
-
-    const navBtn = document.getElementById('navDownloadBtn');
-    if (navBtn) navBtn.href = '#downloads';
-
-    const hint = document.getElementById('detectedOsHint');
-    if (hint) {
-      hint.textContent = `Detected target: ${data.heading} • Latest tag: ${latestTag}`;
+    if (targetLine) {
+      targetLine.textContent = `Target: ${data.title} • ${data.runtime}`;
     }
   }
 
-  async function hydrateLatestRelease() {
+  async function syncReleaseApi() {
     try {
-      const res = await fetch(RELEASES_API, {
-        headers: { Accept: 'application/vnd.github+json' }
-      });
+      const res = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } });
       if (!res.ok) return;
-      const payload = await res.json();
-      if (payload.tag_name) {
-        latestTag = payload.tag_name;
+      const json = await res.json();
+      if (json.tag_name) {
+        latestTag = json.tag_name;
         document.querySelectorAll('[data-latest-version]').forEach((el) => {
           el.textContent = latestTag;
         });
       }
-      if (Array.isArray(payload.assets)) {
-        const mapped = {};
-        for (const asset of payload.assets) {
-          if (asset.name && asset.browser_download_url) {
-            mapped[asset.name] = asset.browser_download_url;
-          }
+      if (Array.isArray(json.assets)) {
+        const map = {};
+        for (const a of json.assets) {
+          if (a.name && a.browser_download_url) map[a.name] = a.browser_download_url;
         }
-        liveAssetsByName = mapped;
+        liveUrls = map;
       }
-      renderOsPanel(activeOs);
+      renderPlatform(activeOs);
     } catch {
-      // Static fallback URLs remain active when offline or rate-limited.
+      // Static fallback URLs remain active
     }
   }
 
-  function setupScrollReveals() {
-    const items = document.querySelectorAll('.reveal');
-    if (!('IntersectionObserver' in window)) {
-      items.forEach((el) => el.classList.add('is-visible'));
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        }
-      },
-      { threshold: 0.14 }
-    );
-
-    items.forEach((el) => observer.observe(el));
-  }
-
-  function setupInteractivePreviews() {
-    const slider = document.getElementById('interactiveVolumeSlider');
-    const readout = document.getElementById('mixerReadout');
-    const frameMirror = document.getElementById('frameVolumeMirror');
-
-    if (slider && readout && frameMirror) {
-      slider.addEventListener('input', () => {
-        const val = `${slider.value}%`;
-        readout.textContent = val;
-        frameMirror.textContent = val;
+  function setupInteractions() {
+    // Stage Hotspot Inspection
+    const zoneTag = document.getElementById('zoneTag');
+    const zoneNote = document.getElementById('zoneNote');
+    document.querySelectorAll('.hotspot-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const key = chip.dataset.zone;
+        const info = ZONE_COPY[key];
+        if (!info) return;
+        document.querySelectorAll('.hotspot-chip').forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+        if (zoneTag) zoneTag.textContent = info.tag;
+        if (zoneNote) zoneNote.textContent = info.note;
       });
-    }
+    });
 
-    const playBtn = document.getElementById('demoPlayBtn');
-    const prevBtn = document.getElementById('demoPrevBtn');
-    const nextBtn = document.getElementById('demoNextBtn');
-    const playbackState = document.getElementById('demoPlaybackState');
+    // Mixer Slider
+    const slider = document.getElementById('mixerRangeInput');
+    const readout = document.getElementById('mixerValueReadout');
+    slider?.addEventListener('input', () => {
+      if (readout) readout.textContent = `${slider.value}%`;
+    });
 
+    // Taskbar Demo Track Switcher
     const tracks = [
-      'Oxidized Waves — Live Stream',
-      'Rust Compilation Beats — Zero Bloat',
-      'Native Core Audio — Low Overhead'
+      'Oxidized Signal — Analog Echo',
+      'Sub-Zero Latency — Native WebView',
+      'Night Shift Compiler — Modular Keys'
     ];
-    let trackIndex = 0;
-    let isPlaying = true;
-
-    const updateTrackText = () => {
-      if (!playbackState) return;
-      const prefix = isPlaying ? 'Playing' : 'Paused';
-      playbackState.textContent = `${prefix} • ${tracks[trackIndex]}`;
+    let idx = 0;
+    let playing = true;
+    const titleEl = document.getElementById('trackTitleDemo');
+    const timerEl = document.getElementById('trackTimerDemo');
+    const updateTrack = () => {
+      if (titleEl) titleEl.textContent = tracks[idx];
+      if (timerEl) timerEl.textContent = `${playing ? 'PLAYING' : 'PAUSED'} • 01:42 / 03:18`;
     };
-
-    playBtn?.addEventListener('click', () => {
-      isPlaying = !isPlaying;
-      updateTrackText();
+    document.getElementById('btnPlayDemo')?.addEventListener('click', () => {
+      playing = !playing;
+      updateTrack();
+    });
+    document.getElementById('btnPrevDemo')?.addEventListener('click', () => {
+      idx = (idx - 1 + tracks.length) % tracks.length;
+      playing = true;
+      updateTrack();
+    });
+    document.getElementById('btnNextDemo')?.addEventListener('click', () => {
+      idx = (idx + 1) % tracks.length;
+      playing = true;
+      updateTrack();
     });
 
-    prevBtn?.addEventListener('click', () => {
-      trackIndex = (trackIndex - 1 + tracks.length) % tracks.length;
-      isPlaying = true;
-      updateTrackText();
+    // Copy Command with optical blur icon crossfade
+    const copyBtn = document.getElementById('copyCmdBtn');
+    const idleIcon = copyBtn?.querySelector('[data-copy-idle]');
+    const doneIcon = copyBtn?.querySelector('[data-copy-done]');
+    copyBtn?.addEventListener('click', async () => {
+      const cmd = document.getElementById('releaseVerifyCmd')?.textContent || '';
+      try {
+        await navigator.clipboard.writeText(cmd);
+        idleIcon?.classList.add('is-hidden');
+        doneIcon?.classList.remove('is-hidden');
+        setTimeout(() => {
+          idleIcon?.classList.remove('is-hidden');
+          doneIcon?.classList.add('is-hidden');
+        }, 1600);
+      } catch {
+        // Clipboard permission ignored
+      }
     });
 
-    nextBtn?.addEventListener('click', () => {
-      trackIndex = (trackIndex + 1) % tracks.length;
-      isPlaying = true;
-      updateTrackText();
-    });
-
-    // Motion pause control with blur swap
+    // Motion Pause Toggle
     const motionBtn = document.getElementById('motionToggleBtn');
-    const pauseIcon = motionBtn?.querySelector('[data-icon-pause]');
-    const playIcon = motionBtn?.querySelector('[data-icon-play]');
+    const mPause = motionBtn?.querySelector('[data-icon-pause]');
+    const mPlay = motionBtn?.querySelector('[data-icon-play]');
     let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const syncMotionState = () => {
+    const syncMotion = () => {
       document.body.dataset.motion = paused ? 'paused' : 'active';
       motionBtn?.setAttribute('aria-pressed', String(paused));
-      motionBtn?.setAttribute(
-        'aria-label',
-        paused ? 'Resume page animations' : 'Pause page animations'
-      );
-      pauseIcon?.classList.toggle('is-hidden', paused);
-      playIcon?.classList.toggle('is-hidden', !paused);
+      motionBtn?.setAttribute('aria-label', paused ? 'Resume indicator motion' : 'Pause indicator motion');
+      mPause?.classList.toggle('is-hidden', paused);
+      mPlay?.classList.toggle('is-hidden', !paused);
     };
-
-    syncMotionState();
+    syncMotion();
     motionBtn?.addEventListener('click', () => {
       paused = !paused;
-      syncMotionState();
+      syncMotion();
     });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.os-tab').forEach((tab) => {
-      tab.addEventListener('click', () => renderOsPanel(tab.dataset.os));
+    document.querySelectorAll('.os-option').forEach((btn) => {
+      btn.addEventListener('click', () => renderPlatform(btn.dataset.os));
     });
-
-    renderOsPanel(activeOs);
-    setupScrollReveals();
-    setupInteractivePreviews();
-    hydrateLatestRelease();
+    renderPlatform(activeOs);
+    setupInteractions();
+    syncReleaseApi();
   });
 })();
