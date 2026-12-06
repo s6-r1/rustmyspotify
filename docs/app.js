@@ -6,19 +6,19 @@
   const ZONE_COPY = {
     titlebar: {
       tag: '01 / Custom Titlebar',
-      note: 'Borderless native shell merges window controls, live shield count, volume percentage, and one-click download into a single 40px top bar.'
+      note: 'A 38px top strip holds window buttons, shield count, volume percentage, and the download trigger so the player stays unobstructed underneath.'
     },
     adblock: {
       tag: '02 / Brave Adblock',
-      note: 'Compiled Rust filter lists cancel tracker pings and ad requests at the WebView network boundary before responses buffer.'
+      note: 'Compiled Rust filter rules drop ad hosts and tracking calls at the WebView request hook before responses buffer.'
     },
     mixer: {
       tag: '03 / Per-App Audio',
-      note: 'Windows Core Audio ISimpleAudioVolume & cross-platform gain keep volume state persistent across restarts.'
+      note: 'Drives WASAPI ISimpleAudioVolume directly on Windows, and page media gain on macOS and Linux, remembered across launches.'
     },
     spotdl: {
       tag: '04 / spotdl CLI',
-      note: 'Detects active track, album, or playlist URL, asks for destination folder natively, and launches spotdl in a terminal.'
+      note: 'Grabs the open track, album, or playlist URL, asks where you want to save files, and spawns spotdl inside a terminal.'
     }
   };
 

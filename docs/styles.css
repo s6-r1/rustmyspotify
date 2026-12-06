@@ -45,7 +45,7 @@
 
   /* Type families */
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Timing */
   --ease-exit: cubic-bezier(0.32, 0.72, 0, 1);
@@ -202,10 +202,12 @@ button {
 }
 
 .version-pill {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.72rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  padding: 0.16rem 0.5rem;
+  letter-spacing: 0.02em;
+  padding: 0.16rem 0.55rem;
   border-radius: 9999px;
   background: var(--surface-2);
   border: 1px solid var(--rule-hairline);
@@ -351,12 +353,12 @@ button {
 .hero-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.6rem;
   margin-bottom: 0.7rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.74rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--ink-secondary);
 }
@@ -426,8 +428,9 @@ button {
 }
 
 .hero-target-line {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
   color: var(--ink-muted);
 }
 
@@ -446,8 +449,9 @@ button {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.55rem 0.85rem 0.65rem;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 500;
   color: var(--ink-secondary);
 }
 
@@ -469,12 +473,14 @@ button {
 }
 
 .hotspot-chip {
-  padding: 0.22rem 0.65rem;
+  padding: 0.24rem 0.68rem;
   border-radius: 9999px;
   background: var(--surface-2);
   border: 1px solid var(--rule-hairline);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--ink-secondary);
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
@@ -515,8 +521,9 @@ button {
 
 .stage-callout-bar strong {
   color: var(--signal-green);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   margin-right: 0.6rem;
@@ -544,9 +551,10 @@ button {
 
 .spec-label {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.7rem;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--ink-muted);
   margin-bottom: 0.25rem;
@@ -581,9 +589,9 @@ button {
 
 .col-index {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.74rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--signal-rust);
@@ -663,9 +671,10 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--ink-muted);
   margin-bottom: 0.85rem;
@@ -674,8 +683,9 @@ button {
 .filter-list {
   display: grid;
   gap: 0.45rem;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
 }
 
 .filter-row {
@@ -784,8 +794,10 @@ button {
 
 .taskbar-info span {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--ink-secondary);
 }
 
@@ -896,8 +908,9 @@ button {
 }
 
 .os-option small {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 500;
   color: var(--ink-muted);
 }
 
@@ -957,8 +970,10 @@ button {
 
 .release-specs span {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   color: var(--ink-muted);
   text-transform: uppercase;
   margin-bottom: 0.2rem;

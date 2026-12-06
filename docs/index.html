@@ -28,7 +28,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="styles.css" />
 
@@ -47,7 +47,12 @@
         "downloadUrl": "https://github.com/yvs1n/rustmyspotify/releases/latest",
         "codeRepository": "https://github.com/yvs1n/rustmyspotify",
         "screenshot": "https://rustmyspotify.pages.dev/assets/app-showcase.png",
-        "description": "Lightweight desktop Spotify client written in Rust backed by WebView2, WKWebView, and WebKitGTK with Brave ad blocking, taskbar controls, per-app volume control, spotdl launcher, and automatic GitHub release updates."
+        "description": "Lightweight desktop Spotify wrapper written in Rust backed by WebView2, WKWebView, and WebKitGTK with per-app volume control, taskbar controls, ad filtering, and optional spotdl handoff.",
+        "author": {
+          "@type": "Person",
+          "name": "Yassin",
+          "url": "https://yassinr.me"
+        }
       },
       {
         "@type": "FAQPage",
@@ -135,13 +140,13 @@
             <span>Native WebView Client • Rust 2024</span>
           </div>
           <h1 class="hero-title">
-            Spotify desktop, <em>without shipping Chromium twice.</em>
+            Use the webview your OS <em>already ships.</em>
           </h1>
         </div>
 
         <div class="hero-cta-col">
           <p class="hero-lead">
-            A single Rust executable running Spotify inside WebView2, WKWebView, or WebKitGTK—with Brave ad blocking, taskbar controls, per-app volume, and <code>spotdl</code> downloads built in.
+            Instead of packing a second copy of Chromium on your drive, RustMySpotify runs Open Spotify inside Windows WebView2, Apple WKWebView, or Linux WebKitGTK. You get Brave request filtering, taskbar controls, a per-app volume slider, and <code>spotdl</code> handoff in one binary.
           </p>
           <div class="hero-cta-group">
             <a class="btn btn-signal" href="#downloads" id="heroPrimaryBtn">
@@ -191,7 +196,7 @@
           <div class="stage-callout-bar" id="zoneCalloutBar">
             <div>
               <strong id="zoneTag">01 / Custom Titlebar</strong>
-              <span id="zoneNote">Borderless native shell merges window controls, live shield count, volume percentage, and one-click download into a single 40px top bar.</span>
+              <span id="zoneNote">A 38px top strip holds window buttons, shield count, volume percentage, and the download trigger so the player stays unobstructed underneath.</span>
             </div>
             <span class="version-pill tabular">1296 × 829</span>
           </div>
@@ -224,9 +229,9 @@
       <div class="grid-12">
         <div class="rail-sticky">
           <span class="col-index">01 / Request &amp; Titlebar Layer</span>
-          <h2 class="section-heading">Cuts ads and telemetry before the page downloads them.</h2>
+          <h2 class="section-heading">Requests are checked before they hit the page.</h2>
           <p class="section-copy">
-            Every request routes through Brave’s compiled filter engine stored in a flatbuffer cache on disk, paired with artwork URL downscaling to keep desktop RAM flat.
+            URLs pass through Brave’s Rust <code>adblock</code> engine from a cached flatbuffer on disk, so ad hosts drop early. Artwork on <code>i.scdn.co</code> steps down from 640px covers unless a smaller size fails to load, in which case it falls back to the original.
           </p>
         </div>
 
@@ -341,9 +346,9 @@
           <div class="console-panel">
             <div>
               <span class="col-index">03 / Package Footprint</span>
-              <h2 class="section-heading" style="font-size:1.55rem;">Compiled binary vs bundled runtime.</h2>
+              <h2 class="section-heading" style="font-size:1.55rem;">Small binary, honest OS trade-offs.</h2>
               <p class="section-copy">
-                On Windows, volume changes write directly to Core Audio (<code>ISimpleAudioVolume</code>); on macOS and Linux, gain attaches natively to page audio elements.
+                On Windows, the mixer hooks straight into WASAPI (<code>ISimpleAudioVolume</code>) so taskbar mute stays in sync. On macOS and Linux, there is no per-process mixer hook yet, so volume drives page audio tags directly.
               </p>
             </div>
 
@@ -374,9 +379,9 @@
       <div class="grid-12">
         <div class="rail-sticky">
           <span class="col-index">04 / Multi-OS Releases</span>
-          <h2 class="section-heading">Built on GitHub Actions for every desktop.</h2>
+          <h2 class="section-heading">Windows, macOS, and Linux builds.</h2>
           <p class="section-copy" style="margin-bottom: 1.5rem;">
-            Pick your platform below. Running any older build updates automatically when a newer tag ships.
+            GitHub Actions builds all three targets on every release tag. Pick yours below if you are downloading manually—existing installs check for newer tags in the background on startup.
           </p>
 
           <div class="os-rail" role="tablist" aria-label="Target operating systems">
@@ -456,44 +461,44 @@
       <div class="grid-12">
         <div class="rail-sticky">
           <span class="col-index">05 / Verification Notes</span>
-          <h2 class="section-heading">Common questions, answered directly.</h2>
+          <h2 class="section-heading">Things worth knowing before installing.</h2>
         </div>
 
         <div class="work-span-8">
           <div class="faq-stack">
             <details class="faq-row">
               <summary>
-                <span>Why native OS webviews instead of bundling Chromium?</span>
+                <span>Why lean on system webviews rather than shipping Electron?</span>
                 <svg class="faq-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
               </summary>
               <div class="faq-content">
-                Windows, macOS, and Linux already maintain WebView2, WKWebView, and WebKitGTK on disk. Reusing those runtimes removes redundant 100 MB+ Chromium copies from every update.
+                Windows 10/11 includes WebView2, macOS includes WKWebView, and Linux distros package WebKitGTK. Reusing what your machine already maintains keeps updates around a single Rust binary instead of downloading Chromium over and over. On Ubuntu or Debian you just need <code>libwebkit2gtk-4.1-dev</code> if you compile from source.
               </div>
             </details>
 
             <details class="faq-row">
               <summary>
-                <span>How does RustMySpotify verify self-updates before swapping binaries?</span>
+                <span>How does the updater make sure a downloaded binary isn’t corrupt?</span>
                 <svg class="faq-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
               </summary>
               <div class="faq-content">
-                After comparing Cargo’s compiled version against GitHub Releases, the updater checks the binary header magic bytes (<code>MZ</code> PE on Windows, Mach-O on macOS, ELF on Linux) before staging the replacement file.
+                On launch it compares your compiled Cargo version with the latest GitHub release tag, checks that the downloaded bytes start with a valid executable header (<code>MZ</code> on Windows, Mach-O on macOS, ELF on Linux), stages it beside your binary, and swaps files on exit.
               </div>
             </details>
 
             <details class="faq-row">
               <summary>
-                <span>What is required for one-click spotdl track or playlist downloads?</span>
+                <span>Why does the Download button ask for spotdl first?</span>
                 <svg class="faq-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
               </summary>
               <div class="faq-content">
-                Install <code>spotdl</code> via <code>pip install spotdl</code> alongside FFmpeg. Clicking Download in the custom titlebar opens your OS folder selector and spawns a terminal directly in the selected directory.
+                RustMySpotify does not bundle any downloading binary itself. If you already have <code>spotdl</code> (via <code>pip install spotdl</code>) and FFmpeg on your machine, the top-bar button simply grabs the active track or playlist URL, asks where to put it, and runs <code>spotdl</code> in your terminal.
               </div>
             </details>
           </div>
@@ -509,10 +514,11 @@
           <img class="brand-mark" src="assets/logo-rusted.svg" alt="" width="24" height="24" />
           <span class="brand-name">RustMySpotify</span>
         </div>
-        <p class="footer-note">MIT open-source client by yvs1n. Not affiliated with Spotify AB.</p>
+        <p class="footer-note">Built by <a href="https://yassinr.me" target="_blank" rel="noopener noreferrer" style="text-decoration: underline; text-underline-offset: 3px; color: var(--ink-secondary);">yassinr.me</a> under MIT. Not affiliated with Spotify AB.</p>
       </div>
 
       <div class="footer-right">
+        <a href="https://yassinr.me" target="_blank" rel="noopener noreferrer">yassinr.me</a>
         <a href="https://github.com/yvs1n/rustmyspotify" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/yvs1n/rustmyspotify/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="llms.txt">llms.txt</a>

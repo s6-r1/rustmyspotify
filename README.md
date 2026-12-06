@@ -106,4 +106,4 @@ The landing page lives inside `docs/` (`index.html`, `styles.css`, `app.js`, `og
 
 ## Disclaimer
 
-RustMySpotify is an independent open-source project under the [MIT License](LICENSE) and is not affiliated with, endorsed by, or sponsored by Spotify AB. It wraps `open.spotify.com` in your operating system's native webview.
+RustMySpotify is an independent open-source project by [yassinr.me](https://yassinr.me) under the [MIT License](LICENSE) and is not affiliated with, endorsed by, or sponsored by Spotify AB. It wraps `open.spotify.com` in your operating system's native webview.
