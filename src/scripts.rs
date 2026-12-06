@@ -686,7 +686,7 @@ pub const INIT_SCRIPT: &str = r##"
                                 <span>Feature Request / Feedback</span>
                                 <span>↗</span>
                             </button>
-                            <div class="sub">RustMySpotify • v0.2.2</div>
+                            <div class="sub">RustMySpotify • v0.2.3</div>
                         </div>
                     </div>
                     <div class="divider"></div>

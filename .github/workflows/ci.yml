@@ -33,3 +33,13 @@ jobs:
 
       - name: Verify release build
         run: cargo build --release --locked
+
+      - name: Verify macOS app bundle & codesign packaging
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          HOST_TARGET=$(rustc -vV | sed -n 's/^host: //p')
+          mkdir -p "target/${HOST_TARGET}/release"
+          cp target/release/rustmyspotify "target/${HOST_TARGET}/release/rustmyspotify"
+          bash .github/scripts/package_macos.sh "${HOST_TARGET}" "macos-ci" "0.0.0-ci"
+          rm -rf dist

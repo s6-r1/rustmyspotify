@@ -78,52 +78,8 @@ jobs:
         if: startsWith(matrix.platform, 'macos')
         shell: bash
         run: |
-          mkdir -p dist/RustMySpotify.app/Contents/MacOS dist/RustMySpotify.app/Contents/Resources
-          cp "target/${{ matrix.target }}/release/rustmyspotify" "dist/rustmyspotify-${{ matrix.platform }}"
-          cp "target/${{ matrix.target }}/release/rustmyspotify" "dist/RustMySpotify.app/Contents/MacOS/rustmyspotify"
-          chmod +x "dist/rustmyspotify-${{ matrix.platform }}" "dist/RustMySpotify.app/Contents/MacOS/rustmyspotify"
-
-          # Generate crisp macOS AppIcon.icns from our rusted PNG asset if available
-          if [ -f "docs/assets/logo-rusted.png" ] && command -v sips >/dev/null && command -v iconutil >/dev/null; then
-            mkdir -p icon.iconset
-            for sz in 16 32 128 256 512; do
-              sips -z $sz $sz docs/assets/logo-rusted.png --out "icon.iconset/icon_${sz}x${sz}.png" >/dev/null
-              dbl=$((sz * 2))
-              sips -z $dbl $dbl docs/assets/logo-rusted.png --out "icon.iconset/icon_${sz}x${sz}@2x.png" >/dev/null
-            done
-            iconutil -c icns icon.iconset -o dist/RustMySpotify.app/Contents/Resources/AppIcon.icns || true
-            rm -rf icon.iconset
-          fi
-
-          VERSION_TAG="${GITHUB_REF_NAME#v}"
-          if [ -z "$VERSION_TAG" ]; then VERSION_TAG="0.2.1"; fi
-          python3 - <<PYEOF
-          plist = f'''<?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>CFBundleName</key><string>RustMySpotify</string>
-            <key>CFBundleDisplayName</key><string>RustMySpotify</string>
-            <key>CFBundleIdentifier</key><string>com.yvs1n.rustmyspotify</string>
-            <key>CFBundleVersion</key><string>{VERSION_TAG}</string>
-            <key>CFBundleShortVersionString</key><string>{VERSION_TAG}</string>
-            <key>CFBundleExecutable</key><string>rustmyspotify</string>
-            <key>CFBundleIconFile</key><string>AppIcon</string>
-            <key>CFBundlePackageType</key><string>APPL</string>
-            <key>LSMinimumSystemVersion</key><string>12.0</string>
-            <key>NSHighResolutionCapable</key><true/>
-          </dict>
-          </plist>
-          '''
-          import textwrap
-          open("dist/RustMySpotify.app/Contents/Info.plist", "w", encoding="utf-8").write(textwrap.dedent(plist))
-          PYEOF
-
-          codesign --force --deep --sign - "dist/rustmyspotify-${{ matrix.platform }}"
-          codesign --force --deep --sign - dist/RustMySpotify.app
-          codesign --verify --deep --strict dist/RustMySpotify.app
-          tar -czf "dist/RustMySpotify-${{ matrix.platform }}.tar.gz" -C dist RustMySpotify.app
-          rm -rf dist/RustMySpotify.app
+          TAG_NAME="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+          bash .github/scripts/package_macos.sh "${{ matrix.target }}" "${{ matrix.platform }}" "${TAG_NAME}"
 
       - name: Package Linux assets
         if: matrix.platform == 'linux-x64'

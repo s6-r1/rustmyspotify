@@ -74,7 +74,7 @@
   };
 
   let activeOs = detectOs();
-  let latestTag = 'v0.2.1';
+  let latestTag = 'v0.2.3';
   let liveUrls = {};
 
   function detectOs() {
