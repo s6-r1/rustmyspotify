@@ -1,0 +1,776 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskbarCommand {
+    Prev,
+    PlayPause,
+    Next,
+    VolDown,
+    VolMute,
+    VolUp,
+    Reinit,
+}
+
+#[cfg(target_os = "windows")]
+mod imp {
+    use super::TaskbarCommand;
+    use crate::icon::{MediaGlyph, generate_media_glyph_rgba};
+    use std::collections::HashSet;
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::{Path, PathBuf};
+    use std::sync::OnceLock;
+    use windows::Win32::Foundation::{
+        CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WPARAM,
+    };
+    use windows::Win32::Graphics::Dwm::{
+        DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
+        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+    };
+    use windows::Win32::Media::Audio::{
+        IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume,
+        MMDeviceEnumerator, eMultimedia, eRender,
+    };
+    use windows::Win32::System::Com::{
+        CLSCTX_ALL, CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree,
+    };
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+    use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcessId};
+    use windows::Win32::UI::Shell::{
+        FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog,
+        IShellItem, ITaskbarList3, SHCreateItemFromParsingName, SIGDN_FILESYSPATH, ShellExecuteW,
+        THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_ENABLED, THBN_CLICKED, THUMBBUTTON, TaskbarList,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CallWindowProcW, CreateIcon, DestroyIcon, EnumWindows, GWLP_WNDPROC, GetPropW, HICON,
+        IsIconic, RegisterWindowMessageW, SW_RESTORE, SW_SHOW, SetForegroundWindow, SetPropW,
+        SetWindowLongPtrW, ShowWindow, WM_COMMAND, WNDPROC,
+    };
+    use windows::core::{BOOL, Interface, PCWSTR};
+
+    const MUTEX_NAME: &str = "Local\\RustMySpotify_SingleInstance_v1";
+    const WINDOW_PROP_NAME: &str = "RustMySpotify_MainWindow";
+
+    const THUMB_ID_PREV: u32 = 1001;
+    const THUMB_ID_PLAY_PAUSE: u32 = 1002;
+    const THUMB_ID_NEXT: u32 = 1003;
+    const THUMB_ID_VOL_DOWN: u32 = 1004;
+    const THUMB_ID_VOL_MUTE: u32 = 1005;
+    const THUMB_ID_VOL_UP: u32 = 1006;
+
+    struct HookState {
+        prev_wndproc: WNDPROC,
+        taskbar_created_msg: u32,
+        callback: Box<dyn Fn(TaskbarCommand) + Send + Sync>,
+    }
+
+    static HOOK_STATE: OnceLock<HookState> = OnceLock::new();
+
+    fn to_wide(s: &str) -> Vec<u16> {
+        OsStr::new(s)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    fn write_tooltip(buf: &mut [u16; 260], tip: &str) {
+        buf.fill(0);
+        for (dst, src) in buf.iter_mut().zip(tip.encode_utf16()).take(259) {
+            *dst = src;
+        }
+    }
+
+    fn create_hicon_from_rgba(rgba: &[u8], size: i32) -> Option<HICON> {
+        let pixel_count = (size * size) as usize;
+        let mut bgra = Vec::with_capacity(pixel_count * 4);
+        let mut and_mask = vec![0u8; pixel_count.div_ceil(8)];
+
+        for (i, px) in rgba.chunks_exact(4).enumerate() {
+            bgra.push(px[2]); // B
+            bgra.push(px[1]); // G
+            bgra.push(px[0]); // R
+            bgra.push(px[3]); // A
+            if px[3] == 0 {
+                and_mask[i / 8] |= 1 << (7 - (i % 8));
+            }
+        }
+
+        unsafe { CreateIcon(None, size, size, 1, 32, and_mask.as_ptr(), bgra.as_ptr()).ok() }
+    }
+
+    pub struct SingleInstanceGuard {
+        handle: HANDLE,
+    }
+
+    impl Drop for SingleInstanceGuard {
+        fn drop(&mut self) {
+            if !self.handle.is_invalid() {
+                unsafe {
+                    let _ = CloseHandle(self.handle);
+                }
+            }
+        }
+    }
+
+    pub fn acquire_single_instance() -> Option<SingleInstanceGuard> {
+        let wide_name = to_wide(MUTEX_NAME);
+        unsafe {
+            let handle = CreateMutexW(None, false, PCWSTR(wide_name.as_ptr())).ok()?;
+            if GetLastError() == ERROR_ALREADY_EXISTS {
+                let _ = CloseHandle(handle);
+                focus_existing_window();
+                return None;
+            }
+            Some(SingleInstanceGuard { handle })
+        }
+    }
+
+    pub fn tag_main_window(hwnd_raw: isize) {
+        let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
+        let prop = to_wide(WINDOW_PROP_NAME);
+        unsafe {
+            let _ = SetPropW(hwnd, PCWSTR(prop.as_ptr()), Some(HANDLE(1usize as _)));
+        }
+    }
+
+    unsafe extern "system" fn enum_windows_cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let prop = to_wide(WINDOW_PROP_NAME);
+        let val = unsafe { GetPropW(hwnd, PCWSTR(prop.as_ptr())) };
+        if val.0 as usize == 1 {
+            let out_ptr = lparam.0 as *mut HWND;
+            unsafe {
+                *out_ptr = hwnd;
+            }
+            return BOOL(0);
+        }
+        BOOL(1)
+    }
+
+    fn focus_existing_window() {
+        let mut found = HWND::default();
+        unsafe {
+            let _ = EnumWindows(
+                Some(enum_windows_cb),
+                LPARAM(&mut found as *mut HWND as isize),
+            );
+            if !found.is_invalid() && !found.0.is_null() {
+                if IsIconic(found).as_bool() {
+                    let _ = ShowWindow(found, SW_RESTORE);
+                } else {
+                    let _ = ShowWindow(found, SW_SHOW);
+                }
+                let _ = SetForegroundWindow(found);
+            }
+        }
+    }
+
+    pub fn apply_dark_titlebar(hwnd_raw: isize) {
+        let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
+        unsafe {
+            let dark_mode: BOOL = BOOL(1);
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                &dark_mode as *const BOOL as *const _,
+                std::mem::size_of::<BOOL>() as u32,
+            );
+
+            let black_caption: u32 = 0x0000_0000;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_CAPTION_COLOR,
+                &black_caption as *const u32 as *const _,
+                std::mem::size_of::<u32>() as u32,
+            );
+
+            let subtle_border: u32 = 0x0018_1818;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_BORDER_COLOR,
+                &subtle_border as *const u32 as *const _,
+                std::mem::size_of::<u32>() as u32,
+            );
+
+            let white_text: u32 = 0x00FF_FFFF;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_TEXT_COLOR,
+                &white_text as *const u32 as *const _,
+                std::mem::size_of::<u32>() as u32,
+            );
+
+            let corner_pref = DWMWCP_ROUND;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &corner_pref as *const _ as *const _,
+                std::mem::size_of_val(&corner_pref) as u32,
+            );
+        }
+    }
+
+    pub fn open_external_url(url: &str) {
+        let lower = url.trim().to_ascii_lowercase();
+        if !(lower.starts_with("https://") || lower.starts_with("http://")) {
+            return;
+        }
+        let wide_url = to_wide(url.trim());
+        let wide_open = to_wide("open");
+        unsafe {
+            ShellExecuteW(
+                None,
+                PCWSTR(wide_open.as_ptr()),
+                PCWSTR(wide_url.as_ptr()),
+                None,
+                None,
+                SW_SHOW,
+            );
+        }
+    }
+
+    pub fn open_path_in_default_app(path: &Path) {
+        let wide_path = to_wide(&path.to_string_lossy());
+        let wide_open = to_wide("open");
+        unsafe {
+            ShellExecuteW(
+                None,
+                PCWSTR(wide_open.as_ptr()),
+                PCWSTR(wide_path.as_ptr()),
+                None,
+                None,
+                SW_SHOW,
+            );
+        }
+    }
+
+    pub fn pick_download_folder(hwnd_raw: isize, initial_dir: Option<&Path>) -> Option<PathBuf> {
+        let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
+        unsafe {
+            let dialog: IFileOpenDialog =
+                CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+            let existing = dialog.GetOptions().ok()?;
+            dialog
+                .SetOptions(existing | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST)
+                .ok()?;
+
+            let title = to_wide("Choose download folder for spotdl");
+            let _ = dialog.SetTitle(PCWSTR(title.as_ptr()));
+
+            let default_dir = initial_dir.map(Path::to_path_buf).or_else(|| {
+                std::env::var_os("USERPROFILE")
+                    .map(|p| PathBuf::from(p).join("Music"))
+                    .filter(|p| p.is_dir())
+            });
+            if let Some(dir) = default_dir {
+                let wide_dir = to_wide(&dir.to_string_lossy());
+                if let Ok(item) =
+                    SHCreateItemFromParsingName::<_, _, IShellItem>(PCWSTR(wide_dir.as_ptr()), None)
+                {
+                    let _ = dialog.SetFolder(&item);
+                }
+            }
+
+            if dialog.Show(Some(hwnd)).is_err() {
+                return None;
+            }
+            let item = dialog.GetResult().ok()?;
+            let raw_pwstr = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+            let mut len = 0usize;
+            while *raw_pwstr.0.add(len) != 0 {
+                len += 1;
+            }
+            let slice = std::slice::from_raw_parts(raw_pwstr.0, len);
+            let path_str = String::from_utf16_lossy(slice);
+            CoTaskMemFree(Some(raw_pwstr.0 as *const _));
+            if path_str.is_empty() {
+                None
+            } else {
+                Some(PathBuf::from(path_str))
+            }
+        }
+    }
+
+    pub fn launch_spotdl_in_cmd(spotify_url: &str, target_dir: &Path) -> bool {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+
+        let Some(clean_url) = super::sanitize_spotify_media_url(spotify_url) else {
+            return false;
+        };
+
+        let cmd_script = format!(
+            "title RustMySpotify - spotdl & where spotdl >nul 2>nul & if errorlevel 1 (echo spotdl was not found in PATH. Install it with: pip install spotdl) else (echo Downloading {clean_url} to %CD%... & spotdl {clean_url})"
+        );
+
+        std::process::Command::new("cmd.exe")
+            .args(["/K", &cmd_script])
+            .current_dir(target_dir)
+            .creation_flags(CREATE_NEW_CONSOLE)
+            .spawn()
+            .is_ok()
+    }
+
+    unsafe extern "system" fn subclass_wndproc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        if let Some(state) = HOOK_STATE.get() {
+            if msg == WM_COMMAND {
+                let hi = ((wparam.0 >> 16) & 0xFFFF) as u32;
+                let lo = (wparam.0 & 0xFFFF) as u32;
+                if hi == THBN_CLICKED {
+                    match lo {
+                        THUMB_ID_PREV => (state.callback)(TaskbarCommand::Prev),
+                        THUMB_ID_PLAY_PAUSE => (state.callback)(TaskbarCommand::PlayPause),
+                        THUMB_ID_NEXT => (state.callback)(TaskbarCommand::Next),
+                        THUMB_ID_VOL_DOWN => (state.callback)(TaskbarCommand::VolDown),
+                        THUMB_ID_VOL_MUTE => (state.callback)(TaskbarCommand::VolMute),
+                        THUMB_ID_VOL_UP => (state.callback)(TaskbarCommand::VolUp),
+                        _ => {}
+                    }
+                    return LRESULT(0);
+                }
+            } else if state.taskbar_created_msg != 0 && msg == state.taskbar_created_msg {
+                (state.callback)(TaskbarCommand::Reinit);
+            }
+
+            return unsafe { CallWindowProcW(state.prev_wndproc, hwnd, msg, wparam, lparam) };
+        }
+        LRESULT(0)
+    }
+
+    pub fn install_taskbar_hook<F>(hwnd_raw: isize, on_command: F)
+    where
+        F: Fn(TaskbarCommand) + Send + Sync + 'static,
+    {
+        let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
+        let msg_name = to_wide("TaskbarButtonCreated");
+        unsafe {
+            let taskbar_created_msg = RegisterWindowMessageW(PCWSTR(msg_name.as_ptr()));
+            let prev = SetWindowLongPtrW(hwnd, GWLP_WNDPROC, subclass_wndproc as *const () as isize);
+            let prev_wndproc: WNDPROC = if prev != 0 {
+                Some(std::mem::transmute::<isize, unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT>(prev))
+            } else {
+                None
+            };
+            let _ = HOOK_STATE.set(HookState {
+                prev_wndproc,
+                taskbar_created_msg,
+                callback: Box::new(on_command),
+            });
+        }
+    }
+
+    pub struct TaskbarMediaBar {
+        hwnd: HWND,
+        taskbar: ITaskbarList3,
+        icon_prev: HICON,
+        icon_play: HICON,
+        icon_pause: HICON,
+        icon_next: HICON,
+        icon_vol_down: HICON,
+        icon_vol_mute: HICON,
+        icon_vol_unmuted: HICON,
+        icon_vol_up: HICON,
+        buttons_added: bool,
+    }
+
+    impl TaskbarMediaBar {
+        pub fn new(hwnd_raw: isize) -> Option<Self> {
+            let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
+            let taskbar: ITaskbarList3 =
+                unsafe { CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER).ok()? };
+            unsafe {
+                taskbar.HrInit().ok()?;
+            }
+
+            let icon_prev =
+                create_hicon_from_rgba(&generate_media_glyph_rgba(MediaGlyph::Previous, 32), 32)?;
+            let icon_play =
+                create_hicon_from_rgba(&generate_media_glyph_rgba(MediaGlyph::Play, 32), 32)?;
+            let icon_pause =
+                create_hicon_from_rgba(&generate_media_glyph_rgba(MediaGlyph::Pause, 32), 32)?;
+            let icon_next =
+                create_hicon_from_rgba(&generate_media_glyph_rgba(MediaGlyph::Next, 32), 32)?;
+            let icon_vol_down = create_hicon_from_rgba(
+                &generate_media_glyph_rgba(MediaGlyph::VolumeDown, 32),
+                32,
+            )?;
+            let icon_vol_mute = create_hicon_from_rgba(
+                &generate_media_glyph_rgba(MediaGlyph::VolumeMute, 32),
+                32,
+            )?;
+            let icon_vol_unmuted = create_hicon_from_rgba(
+                &generate_media_glyph_rgba(MediaGlyph::VolumeUnmuted, 32),
+                32,
+            )?;
+            let icon_vol_up =
+                create_hicon_from_rgba(&generate_media_glyph_rgba(MediaGlyph::VolumeUp, 32), 32)?;
+
+            Some(Self {
+                hwnd,
+                taskbar,
+                icon_prev,
+                icon_play,
+                icon_pause,
+                icon_next,
+                icon_vol_down,
+                icon_vol_mute,
+                icon_vol_unmuted,
+                icon_vol_up,
+                buttons_added: false,
+            })
+        }
+
+        pub fn ensure_buttons(&mut self, is_playing: bool, volume: u8, muted: bool) {
+            let buttons = self.build_buttons(is_playing, volume, muted);
+            unsafe {
+                if !self.buttons_added {
+                    if self.taskbar.ThumbBarAddButtons(self.hwnd, &buttons).is_ok() {
+                        self.buttons_added = true;
+                    }
+                } else {
+                    let _ = self.taskbar.ThumbBarUpdateButtons(self.hwnd, &buttons);
+                }
+            }
+        }
+
+        pub fn readd_buttons(&mut self, is_playing: bool, volume: u8, muted: bool) {
+            self.buttons_added = false;
+            self.ensure_buttons(is_playing, volume, muted);
+        }
+
+        pub fn update_state(&mut self, is_playing: bool, volume: u8, muted: bool) {
+            if !self.buttons_added {
+                self.ensure_buttons(is_playing, volume, muted);
+                return;
+            }
+            let buttons = self.build_buttons(is_playing, volume, muted);
+            unsafe {
+                let _ = self.taskbar.ThumbBarUpdateButtons(self.hwnd, &buttons);
+            }
+        }
+
+        fn build_buttons(&self, is_playing: bool, volume: u8, muted: bool) -> [THUMBBUTTON; 6] {
+            let mut prev = THUMBBUTTON {
+                dwMask: THB_ICON | THB_TOOLTIP | THB_FLAGS,
+                iId: THUMB_ID_PREV,
+                hIcon: self.icon_prev,
+                dwFlags: THBF_ENABLED,
+                ..Default::default()
+            };
+            write_tooltip(&mut prev.szTip, "Previous");
+
+            let play_pause = self.play_pause_button(is_playing);
+
+            let mut next = THUMBBUTTON {
+                dwMask: THB_ICON | THB_TOOLTIP | THB_FLAGS,
+                iId: THUMB_ID_NEXT,
+                hIcon: self.icon_next,
+                dwFlags: THBF_ENABLED,
+                ..Default::default()
+            };
+            write_tooltip(&mut next.szTip, "Next");
+
+            let vol_label = if muted {
+                "Muted".to_string()
+            } else {
+                format!("{volume}%")
+            };
+
+            let mut vol_down = THUMBBUTTON {
+                dwMask: THB_ICON | THB_TOOLTIP | THB_FLAGS,
+                iId: THUMB_ID_VOL_DOWN,
+                hIcon: self.icon_vol_down,
+                dwFlags: THBF_ENABLED,
+                ..Default::default()
+            };
+            write_tooltip(&mut vol_down.szTip, &format!("Volume Down ({vol_label})"));
+
+            let mut vol_mute = THUMBBUTTON {
+                dwMask: THB_ICON | THB_TOOLTIP | THB_FLAGS,
+                iId: THUMB_ID_VOL_MUTE,
+                hIcon: if muted {
+                    self.icon_vol_mute
+                } else {
+                    self.icon_vol_unmuted
+                },
+                dwFlags: THBF_ENABLED,
+                ..Default::default()
+            };
+            let mute_tip = if muted {
+                "Unmute App (Muted)".to_string()
+            } else {
+                format!("Mute App ({volume}%)")
+            };
+            write_tooltip(&mut vol_mute.szTip, &mute_tip);
+
+            let mut vol_up = THUMBBUTTON {
+                dwMask: THB_ICON | THB_TOOLTIP | THB_FLAGS,
+                iId: THUMB_ID_VOL_UP,
+                hIcon: self.icon_vol_up,
+                dwFlags: THBF_ENABLED,
+                ..Default::default()
+            };
+            write_tooltip(&mut vol_up.szTip, &format!("Volume Up ({vol_label})"));
+
+            [prev, play_pause, next, vol_down, vol_mute, vol_up]
+        }
+
+        fn play_pause_button(&self, is_playing: bool) -> THUMBBUTTON {
+            let mut btn = THUMBBUTTON {
+                dwMask: THB_ICON | THB_TOOLTIP | THB_FLAGS,
+                iId: THUMB_ID_PLAY_PAUSE,
+                hIcon: if is_playing {
+                    self.icon_pause
+                } else {
+                    self.icon_play
+                },
+                dwFlags: THBF_ENABLED,
+                ..Default::default()
+            };
+            write_tooltip(&mut btn.szTip, if is_playing { "Pause" } else { "Play" });
+            btn
+        }
+    }
+
+    impl Drop for TaskbarMediaBar {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = DestroyIcon(self.icon_prev);
+                let _ = DestroyIcon(self.icon_play);
+                let _ = DestroyIcon(self.icon_pause);
+                let _ = DestroyIcon(self.icon_next);
+                let _ = DestroyIcon(self.icon_vol_down);
+                let _ = DestroyIcon(self.icon_vol_mute);
+                let _ = DestroyIcon(self.icon_vol_unmuted);
+                let _ = DestroyIcon(self.icon_vol_up);
+            }
+        }
+    }
+
+    /// Collects the current PID and all descendant process PIDs (WebView2 spawns
+    /// audio playback inside child `msedgewebview2.exe` processes).
+    fn collect_process_tree_pids() -> HashSet<u32> {
+        let root_pid = unsafe { GetCurrentProcessId() };
+        let mut tree = HashSet::new();
+        tree.insert(root_pid);
+
+        let Ok(snapshot) = (unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }) else {
+            return tree;
+        };
+
+        let mut pairs = Vec::new();
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+
+        unsafe {
+            if Process32FirstW(snapshot, &mut entry).is_ok() {
+                loop {
+                    pairs.push((entry.th32ProcessID, entry.th32ParentProcessID));
+                    if Process32NextW(snapshot, &mut entry).is_err() {
+                        break;
+                    }
+                }
+            }
+            let _ = CloseHandle(snapshot);
+        }
+
+        // Fixed-point BFS over parent -> child links (typically 2-3 hops)
+        loop {
+            let mut added = false;
+            for &(pid, ppid) in &pairs {
+                if tree.contains(&ppid) && tree.insert(pid) {
+                    added = true;
+                }
+            }
+            if !added {
+                break;
+            }
+        }
+
+        tree
+    }
+
+    /// Applies per-app WASAPI master volume (0..=100) and mute state to every active
+    /// Windows audio session owned by this app or its WebView2 child processes.
+    pub fn apply_app_volume(volume_percent: u8, muted: bool) -> bool {
+        let pids = collect_process_tree_pids();
+        let level = (f32::from(volume_percent.min(100))) / 100.0;
+
+        unsafe {
+            let Ok(enumerator) = CoCreateInstance::<_, IMMDeviceEnumerator>(
+                &MMDeviceEnumerator,
+                None,
+                CLSCTX_ALL,
+            ) else {
+                return false;
+            };
+            let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia) else {
+                return false;
+            };
+            let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else {
+                return false;
+            };
+            let Ok(sessions) = manager.GetSessionEnumerator() else {
+                return false;
+            };
+            let Ok(count) = sessions.GetCount() else {
+                return false;
+            };
+
+            let mut applied = false;
+            for idx in 0..count {
+                let Ok(control) = sessions.GetSession(idx) else {
+                    continue;
+                };
+                let Ok(control2) = control.cast::<IAudioSessionControl2>() else {
+                    continue;
+                };
+                let Ok(session_pid) = control2.GetProcessId() else {
+                    continue;
+                };
+                if !pids.contains(&session_pid) {
+                    continue;
+                }
+                if let Ok(simple_vol) = control.cast::<ISimpleAudioVolume>() {
+                    if simple_vol.SetMasterVolume(level, std::ptr::null()).is_ok()
+                        && simple_vol.SetMute(muted, std::ptr::null()).is_ok()
+                    {
+                        applied = true;
+                    }
+                }
+            }
+
+            applied
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+mod imp {
+    use super::TaskbarCommand;
+    #[cfg(not(target_os = "windows"))]
+use std::path::Path;
+
+    pub struct SingleInstanceGuard;
+    pub struct TaskbarMediaBar;
+
+    impl TaskbarMediaBar {
+        pub fn new(_hwnd_raw: isize) -> Option<Self> {
+            None
+        }
+        pub fn ensure_buttons(&mut self, _is_playing: bool, _volume: u8, _muted: bool) {}
+        pub fn readd_buttons(&mut self, _is_playing: bool, _volume: u8, _muted: bool) {}
+        pub fn update_state(&mut self, _is_playing: bool, _volume: u8, _muted: bool) {}
+    }
+
+    pub fn acquire_single_instance() -> Option<SingleInstanceGuard> {
+        Some(SingleInstanceGuard)
+    }
+
+    pub fn tag_main_window(_hwnd_raw: isize) {}
+    pub fn apply_dark_titlebar(_hwnd_raw: isize) {}
+    pub fn install_taskbar_hook<F>(_hwnd_raw: isize, _on_command: F)
+    where
+        F: Fn(TaskbarCommand) + Send + Sync + 'static,
+    {
+    }
+    pub fn apply_app_volume(_volume_percent: u8, _muted: bool) -> bool {
+        false
+    }
+
+    pub fn open_external_url(url: &str) {
+        let lower = url.trim().to_ascii_lowercase();
+        if !(lower.starts_with("https://") || lower.starts_with("http://")) {
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        let _ = std::process::Command::new("open").arg(url).spawn();
+        #[cfg(all(unix, not(target_os = "macos")))]
+        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+    }
+
+    pub fn open_path_in_default_app(path: &std::path::Path) {
+        #[cfg(target_os = "macos")]
+        let _ = std::process::Command::new("open").arg(path).spawn();
+        #[cfg(all(unix, not(target_os = "macos")))]
+        let _ = std::process::Command::new("xdg-open").arg(path).spawn();
+    }
+
+    pub fn pick_download_folder(
+        _hwnd_raw: isize,
+        initial_dir: Option<&std::path::Path>,
+    ) -> Option<std::path::PathBuf> {
+        initial_dir.map(std::path::Path::to_path_buf)
+    }
+
+    pub fn launch_spotdl_in_cmd(_spotify_url: &str, _target_dir: &std::path::Path) -> bool {
+        false
+    }
+}
+
+pub fn sanitize_spotify_media_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    let rest = trimmed.strip_prefix("https://open.spotify.com/")?;
+    let clean = rest.split(['?', '#']).next()?;
+    let mut parts = clean.split('/');
+    let kind = parts.next()?;
+    let id = parts.next()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    if !matches!(
+        kind,
+        "track" | "playlist" | "album" | "artist" | "episode" | "show"
+    ) {
+        return None;
+    }
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return None;
+    }
+    Some(format!("https://open.spotify.com/{kind}/{id}"))
+}
+
+pub use imp::{
+    TaskbarMediaBar, acquire_single_instance, apply_app_volume, apply_dark_titlebar,
+    install_taskbar_hook, launch_spotdl_in_cmd, open_external_url, open_path_in_default_app,
+    pick_download_folder, tag_main_window,
+};
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize_spotify_media_url;
+
+    #[test]
+    fn sanitizes_spotify_media_urls_safely() {
+        assert_eq!(
+            sanitize_spotify_media_url(
+                "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc&pt=1"
+            ),
+            Some("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M".to_string())
+        );
+        assert_eq!(
+            sanitize_spotify_media_url("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"),
+            Some("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC".to_string())
+        );
+        assert_eq!(
+            sanitize_spotify_media_url("https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX"),
+            Some("https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX".to_string())
+        );
+        assert_eq!(sanitize_spotify_media_url("https://open.spotify.com/"), None);
+        assert_eq!(
+            sanitize_spotify_media_url("https://open.spotify.com/track/abc&&calc.exe"),
+            None
+        );
+        assert_eq!(
+            sanitize_spotify_media_url("https://evil.com/track/123"),
+            None
+        );
+    }
+}
