@@ -8,7 +8,7 @@ const GITHUB_RELEASES_PATH: &str = "/repos/yvs1n/rustmyspotify/releases/latest";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReleaseInfo {
     pub version: String,
-    pub exe_download_url: String,
+    pub download_url: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,11 +21,11 @@ pub fn cleanup_old_binary() {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
-    let old_path = exe.with_extension("exe.old");
+    let old_path = staged_sibling(&exe, "old");
     if old_path.exists() {
         let _ = fs::remove_file(old_path);
     }
-    let new_path = exe.with_extension("exe.new");
+    let new_path = staged_sibling(&exe, "new");
     if new_path.exists() {
         let _ = fs::remove_file(new_path);
     }
@@ -40,15 +40,20 @@ pub fn check_and_stage_update() -> Option<StagedUpdate> {
     }
 
     let exe = std::env::current_exe().ok()?;
-    let staged_path = exe.with_extension("exe.new");
-    let binary = http_get_bytes(&release.exe_download_url)?;
+    let staged_path = staged_sibling(&exe, "new");
+    let binary = http_get_bytes(&release.download_url)?;
 
-    // Sanity check: valid Windows PE header ("MZ") and reasonable binary size
-    if binary.len() < 100_000 || &binary[..2] != b"MZ" {
+    if !is_valid_binary(&binary) {
         return None;
     }
 
     fs::write(&staged_path, binary).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&staged_path, fs::Permissions::from_mode(0o755));
+    }
+
     Some(StagedUpdate {
         version: release.version,
         staged_path,
@@ -63,7 +68,7 @@ pub fn apply_staged_update(staged_path: &Path, relaunch: bool) -> bool {
         return false;
     }
 
-    let backup_exe = current_exe.with_extension("exe.old");
+    let backup_exe = staged_sibling(&current_exe, "old");
     let _ = fs::remove_file(&backup_exe);
 
     if fs::rename(&current_exe, &backup_exe).is_err() {
@@ -79,6 +84,42 @@ pub fn apply_staged_update(staged_path: &Path, relaunch: bool) -> bool {
         let _ = std::process::Command::new(&current_exe).spawn();
     }
     true
+}
+
+fn staged_sibling(exe: &Path, suffix: &str) -> PathBuf {
+    let name = exe
+        .file_name()
+        .map(|n| format!("{}.{suffix}", n.to_string_lossy()))
+        .unwrap_or_else(|| format!("rustmyspotify.{suffix}"));
+    exe.with_file_name(name)
+}
+
+fn is_valid_binary(bytes: &[u8]) -> bool {
+    if bytes.len() < 100_000 {
+        return false;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        &bytes[..2] == b"MZ"
+    }
+    #[cfg(target_os = "linux")]
+    {
+        &bytes[..4] == b"\x7FELF"
+    }
+    #[cfg(target_os = "macos")]
+    {
+        matches!(
+            &bytes[..4],
+            [0xFE, 0xED, 0xFA, 0xCF]
+                | [0xCF, 0xFA, 0xED, 0xFE]
+                | [0xCA, 0xFE, 0xBA, 0xBE]
+                | [0xBE, 0xBA, 0xFE, 0xCA]
+        )
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+    {
+        true
+    }
 }
 
 pub fn parse_semver(raw: &str) -> Option<(u64, u64, u64)> {
@@ -101,21 +142,47 @@ pub fn is_newer_version(current: &str, candidate: &str) -> bool {
     }
 }
 
+pub fn expected_asset_suffix() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        ".exe"
+    }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        "rustmyspotify-macos-arm64"
+    }
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    {
+        "rustmyspotify-macos-x64"
+    }
+    #[cfg(target_os = "linux")]
+    {
+        "rustmyspotify-linux-x64"
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        "rustmyspotify"
+    }
+}
+
 pub fn parse_release_json(json: &str) -> Option<ReleaseInfo> {
+    parse_release_json_for_suffix(json, expected_asset_suffix())
+}
+
+pub fn parse_release_json_for_suffix(json: &str, suffix: &str) -> Option<ReleaseInfo> {
     let tag_name = extract_json_string(json, "\"tag_name\"")?;
     let version = tag_name.trim_start_matches('v').to_string();
 
-    // Find the direct Windows binary asset URL (`rustmyspotify.exe` or `-win64.exe`)
     let mut search_from = 0usize;
     let needle = "\"browser_download_url\"";
     while let Some(rel_idx) = json[search_from..].find(needle) {
         let abs_idx = search_from + rel_idx;
         if let Some(url) = extract_json_string(&json[abs_idx..], needle) {
             let lower = url.to_ascii_lowercase();
-            if lower.starts_with("https://") && lower.ends_with(".exe") {
+            if lower.starts_with("https://") && lower.ends_with(suffix) {
                 return Some(ReleaseInfo {
                     version,
-                    exe_download_url: url,
+                    download_url: url,
                 });
             }
         }
@@ -253,7 +320,6 @@ fn http_get_bytes(url: &str) -> Option<Vec<u8>> {
                 break;
             }
             body.extend_from_slice(&buf[..read as usize]);
-            // Guard against unexpected oversized payloads (> 64 MB)
             if body.len() > 64 * 1024 * 1024 {
                 return None;
             }
@@ -263,8 +329,25 @@ fn http_get_bytes(url: &str) -> Option<Vec<u8>> {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn http_get_bytes(_url: &str) -> Option<Vec<u8>> {
-    None
+fn http_get_bytes(url: &str) -> Option<Vec<u8>> {
+    if !url.starts_with("https://") {
+        return None;
+    }
+    let out = std::process::Command::new("curl")
+        .args([
+            "-fsSL",
+            "--max-time",
+            "30",
+            "-H",
+            &format!("User-Agent: RustMySpotify/{CURRENT_VERSION}"),
+            url,
+        ])
+        .output()
+        .ok()?;
+    if !out.status.success() || out.stdout.len() > 64 * 1024 * 1024 {
+        return None;
+    }
+    Some(out.stdout)
 }
 
 #[cfg(test)]
@@ -282,26 +365,35 @@ mod tests {
     }
 
     #[test]
-    fn extracts_exe_asset_from_github_release_json() {
+    fn extracts_platform_assets_from_github_release_json() {
         let sample = r#"{
             "tag_name": "v0.2.0",
             "assets": [
-                {
-                    "name": "RustMySpotify-win64.zip",
-                    "browser_download_url": "https://github.com/yvs1n/rustmyspotify/releases/download/v0.2.0/RustMySpotify-win64.zip"
-                },
-                {
-                    "name": "rustmyspotify.exe",
-                    "browser_download_url": "https://github.com/yvs1n/rustmyspotify/releases/download/v0.2.0/rustmyspotify.exe"
-                }
+                { "browser_download_url": "https://github.com/yvs1n/rustmyspotify/releases/download/v0.2.0/RustMySpotify-win64.zip" },
+                { "browser_download_url": "https://github.com/yvs1n/rustmyspotify/releases/download/v0.2.0/rustmyspotify.exe" },
+                { "browser_download_url": "https://github.com/yvs1n/rustmyspotify/releases/download/v0.2.0/rustmyspotify-macos-arm64" },
+                { "browser_download_url": "https://github.com/yvs1n/rustmyspotify/releases/download/v0.2.0/rustmyspotify-macos-x64" },
+                { "browser_download_url": "https://github.com/yvs1n/rustmyspotify/releases/download/v0.2.0/rustmyspotify-linux-x64" }
             ]
         }"#;
 
-        let parsed = parse_release_json(sample).expect("should parse release");
-        assert_eq!(parsed.version, "0.2.0");
         assert_eq!(
-            parsed.exe_download_url,
+            parse_release_json_for_suffix(sample, ".exe")
+                .unwrap()
+                .download_url,
             "https://github.com/yvs1n/rustmyspotify/releases/download/v0.2.0/rustmyspotify.exe"
+        );
+        assert_eq!(
+            parse_release_json_for_suffix(sample, "rustmyspotify-macos-arm64")
+                .unwrap()
+                .download_url,
+            "https://github.com/yvs1n/rustmyspotify/releases/download/v0.2.0/rustmyspotify-macos-arm64"
+        );
+        assert_eq!(
+            parse_release_json_for_suffix(sample, "rustmyspotify-linux-x64")
+                .unwrap()
+                .download_url,
+            "https://github.com/yvs1n/rustmyspotify/releases/download/v0.2.0/rustmyspotify-linux-x64"
         );
     }
 }

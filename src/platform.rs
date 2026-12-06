@@ -707,11 +707,106 @@ use std::path::Path;
         _hwnd_raw: isize,
         initial_dir: Option<&std::path::Path>,
     ) -> Option<std::path::PathBuf> {
-        initial_dir.map(std::path::Path::to_path_buf)
+        #[cfg(target_os = "macos")]
+        {
+            let output = std::process::Command::new("osascript")
+                .args([
+                    "-e",
+                    "POSIX path of (choose folder with prompt \"Choose download folder for spotdl\")",
+                ])
+                .output()
+                .ok()?;
+            if output.status.success() {
+                let p = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if !p.is_empty() {
+                    return Some(std::path::PathBuf::from(p));
+                }
+            }
+            return initial_dir.map(std::path::Path::to_path_buf);
+        }
+
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            if let Ok(out) = std::process::Command::new("zenity")
+                .args([
+                    "--file-selection",
+                    "--directory",
+                    "--title=Choose download folder for spotdl",
+                ])
+                .output()
+                && out.status.success()
+            {
+                let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !p.is_empty() {
+                    return Some(std::path::PathBuf::from(p));
+                }
+            }
+            if let Ok(out) = std::process::Command::new("kdialog")
+                .args(["--getexistingdirectory", "."])
+                .output()
+                && out.status.success()
+            {
+                let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !p.is_empty() {
+                    return Some(std::path::PathBuf::from(p));
+                }
+            }
+            initial_dir.map(std::path::Path::to_path_buf).or_else(|| {
+                std::env::var_os("HOME")
+                    .map(|h| std::path::PathBuf::from(h).join("Music"))
+                    .filter(|p| p.is_dir())
+                    .or_else(|| std::env::var_os("HOME").map(std::path::PathBuf::from))
+            })
+        }
     }
 
-    pub fn launch_spotdl_in_cmd(_spotify_url: &str, _target_dir: &std::path::Path) -> bool {
-        false
+    pub fn launch_spotdl_in_cmd(spotify_url: &str, target_dir: &std::path::Path) -> bool {
+        let Some(clean_url) = super::sanitize_spotify_media_url(spotify_url) else {
+            return false;
+        };
+
+        #[cfg(target_os = "macos")]
+        {
+            let dir_escaped = target_dir.to_string_lossy().replace('\'', "'\\''");
+            let cmd = format!(
+                "cd '{}' && (command -v spotdl >/dev/null 2>&1 && spotdl {} || echo 'spotdl not found. Install with: pip install spotdl')",
+                dir_escaped, clean_url
+            );
+            let apple = format!(
+                "tell application \"Terminal\"\nactivate\ndo script \"{}\"\nend tell",
+                cmd.replace('\\', "\\\\").replace('"', "\\\"")
+            );
+            return std::process::Command::new("osascript")
+                .args(["-e", &apple])
+                .spawn()
+                .is_ok();
+        }
+
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            let shell_cmd = format!(
+                "if command -v spotdl >/dev/null 2>&1; then spotdl {clean_url}; else echo 'spotdl not found. Install with: pip install spotdl'; fi; echo ''; read -p 'Press Enter to close...' _"
+            );
+            for (term, args) in [
+                ("x-terminal-emulator", vec!["-e", "sh", "-c", &shell_cmd]),
+                ("gnome-terminal", vec!["--", "sh", "-c", &shell_cmd]),
+                ("konsole", vec!["-e", "sh", "-c", &shell_cmd]),
+                ("xfce4-terminal", vec!["-e", &format!("sh -c \"{shell_cmd}\"")]),
+                ("kitty", vec!["sh", "-c", &shell_cmd]),
+                ("alacritty", vec!["-e", "sh", "-c", &shell_cmd]),
+                ("xterm", vec!["-e", "sh", "-c", &shell_cmd]),
+            ] {
+                if std::process::Command::new(term)
+                    .args(&args)
+                    .current_dir(target_dir)
+                    .spawn()
+                    .is_ok()
+                {
+                    return true;
+                }
+            }
+            false
+        }
     }
 }
 

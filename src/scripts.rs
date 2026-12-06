@@ -80,7 +80,8 @@ pub const INIT_SCRIPT: &str = r##"
         muted: false,
         maximized: false,
         playing: null,
-        updateVersion: ''
+        updateVersion: '',
+        nativeMixer: true
     };
 
     // === Image downscaling & lazy decoding to slash RAM/VRAM ===
@@ -155,6 +156,10 @@ pub const INIT_SCRIPT: &str = r##"
     const registerMedia = (el) => {
         if (el && (el.tagName === 'AUDIO' || el.tagName === 'VIDEO')) {
             trackedMedia.add(el);
+            if (!state.nativeMixer) {
+                el.volume = Math.max(0, Math.min(1, state.volume / 100));
+                if (!inAdBreak) el.muted = state.muted;
+            }
         }
     };
 
@@ -246,10 +251,20 @@ pub const INIT_SCRIPT: &str = r##"
             inAdBreak = false;
             adSkipReported = false;
             trackedMedia.forEach((el) => {
-                if (el.__rmsSavedMute !== undefined) {
+                if (!state.nativeMixer) {
+                    el.muted = state.muted;
+                    delete el.__rmsSavedMute;
+                } else if (el.__rmsSavedMute !== undefined) {
                     el.muted = el.__rmsSavedMute;
                     delete el.__rmsSavedMute;
                 }
+            });
+        }
+        if (!state.nativeMixer && !inAdBreak) {
+            trackedMedia.forEach((el) => {
+                const targetVol = Math.max(0, Math.min(1, state.volume / 100));
+                if (Math.abs(el.volume - targetVol) > 0.01) el.volume = targetVol;
+                if (el.muted !== state.muted) el.muted = state.muted;
             });
         }
     };
@@ -508,9 +523,19 @@ pub const INIT_SCRIPT: &str = r##"
             <div class="titlebar">
                 <div class="drag-zone" id="drag-zone">
                     <svg class="brand-icon" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="11" fill="#1ed760"/>
+                        <defs>
+                            <radialGradient id="rms-rust-grad" cx="35%" cy="30%" r="75%">
+                                <stop offset="0%" stop-color="#24e066"/>
+                                <stop offset="56%" stop-color="#17b850"/>
+                                <stop offset="82%" stop-color="#b7410e"/>
+                                <stop offset="100%" stop-color="#5a1e08"/>
+                            </radialGradient>
+                        </defs>
+                        <circle cx="12" cy="12" r="11" fill="url(#rms-rust-grad)"/>
+                        <path d="M2.5 9.2c1.9-2.8 4.6-4.2 7.1-3.1-2.1 1.4-3.7 3.8-4.7 6.8-.9-.8-1.9-2.1-2.4-3.7z" fill="#9c3b14" opacity="0.72"/>
+                        <path d="M16.2 18.8c2.2-1.4 3.9-3.7 4.4-6.1-1.8 1.9-3.8 2.9-6.6 3.5.7 1.1 1.3 1.9 2.2 2.6z" fill="#7a280a" opacity="0.78"/>
                         <path d="M6.8 9.2c3.5-1.1 7.6-.8 10.6.9M7.6 12.6c2.9-.8 6.2-.6 8.7.8M8.4 15.8c2.3-.6 4.9-.4 6.9.6"
-                              stroke="#0a0a0a" stroke-width="1.85" stroke-linecap="round" fill="none"/>
+                              stroke="#0c0908" stroke-width="1.85" stroke-linecap="round" fill="none"/>
                     </svg>
                     <span class="app-title" id="app-title">Spotify</span>
                     <span class="toast" id="toast"></span>
@@ -696,7 +721,14 @@ pub const INIT_SCRIPT: &str = r##"
             if (typeof next.muted === 'boolean') state.muted = next.muted;
             if (typeof next.maximized === 'boolean') state.maximized = next.maximized;
             if (typeof next.updateVersion === 'string') state.updateVersion = next.updateVersion;
+            if (typeof next.nativeMixer === 'boolean') state.nativeMixer = next.nativeMixer;
             if (typeof next.toast === 'string' && next.toast) showToast(next.toast);
+            if (!state.nativeMixer && !inAdBreak) {
+                trackedMedia.forEach((el) => {
+                    el.volume = Math.max(0, Math.min(1, state.volume / 100));
+                    el.muted = state.muted;
+                });
+            }
             render();
         };
 
@@ -796,8 +828,9 @@ pub fn build_sync_state_script(
 ) -> String {
     let upd = update_version.unwrap_or("");
     let upd_escaped = upd.replace('\\', "\\\\").replace('"', "\\\"");
+    let native_mixer = cfg!(target_os = "windows");
     format!(
-        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\"}});"
+        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer}}});"
     )
 }
 
@@ -985,9 +1018,6 @@ mod tests {
         let css_script = build_cosmetic_css_script("[data-testid=\"ad\"] { display: none !important; }");
         assert!(css_script.contains("rustmyspotify-cosmetic-css"));
         let sync = build_sync_state_script(true, 12, 80, false, true, Some("0.2.0"));
-        assert_eq!(
-            sync,
-            "window.__rmsSync?.({shield:true,blocked:12,volume:80,muted:false,maximized:true,updateVersion:\"0.2.0\"});"
-        );
+        assert!(sync.starts_with("window.__rmsSync?.({shield:true,blocked:12,volume:80,muted:false,maximized:true,updateVersion:\"0.2.0\",nativeMixer:"));
     }
 }
