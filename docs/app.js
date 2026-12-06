@@ -42,7 +42,7 @@
       primaryHref: `${DL_BASE}/RustMySpotify-macos-arm64.tar.gz`,
       altText: 'All Assets',
       altHref: `https://github.com/${REPO}/releases/latest`,
-      cmd: 'tar -xzf RustMySpotify-macos-arm64.tar.gz && open RustMySpotify.app',
+      cmd: 'tar -xzf RustMySpotify-macos-arm64.tar.gz && xattr -cr RustMySpotify.app && open RustMySpotify.app',
       assetFile: 'RustMySpotify-macos-arm64.tar.gz',
       runtime: 'WKWebView (system)',
       keys: ['RustMySpotify-macos-arm64.tar.gz']
@@ -54,7 +54,7 @@
       primaryHref: `${DL_BASE}/RustMySpotify-macos-x64.tar.gz`,
       altText: 'All Assets',
       altHref: `https://github.com/${REPO}/releases/latest`,
-      cmd: 'tar -xzf RustMySpotify-macos-x64.tar.gz && open RustMySpotify.app',
+      cmd: 'tar -xzf RustMySpotify-macos-x64.tar.gz && xattr -cr RustMySpotify.app && open RustMySpotify.app',
       assetFile: 'RustMySpotify-macos-x64.tar.gz',
       runtime: 'WKWebView (system)',
       keys: ['RustMySpotify-macos-x64.tar.gz']

@@ -49,6 +49,11 @@ Prebuilt binaries and archives for all three desktop operating systems are publi
 
 Every release includes `SHA256SUMS.txt` for binary verification.
 
+> **macOS Gatekeeper note:** Builds are ad-hoc code-signed (`codesign --force --deep --sign -`). If your browser marks the archive with `com.apple.quarantine`, clear the quarantine flag once after extracting:
+> ```bash
+> xattr -cr RustMySpotify.app && open RustMySpotify.app
+> ```
+
 ### Optional: Enabling `spotdl` Downloads
 
 If you want to use the **Download** button in the top bar:
