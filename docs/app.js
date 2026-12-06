@@ -74,7 +74,7 @@
   };
 
   let activeOs = detectOs();
-  let latestTag = 'v0.2.0';
+  let latestTag = 'v0.2.1';
   let liveUrls = {};
 
   function detectOs() {
@@ -147,9 +147,167 @@
   }
 
   function setupInteractions() {
-    // Stage Hotspot Inspection
+    // Scroll cleanly without mutating the browser URL with #hash
+    const preferReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+      anchor.addEventListener('click', (e) => {
+        const href = anchor.getAttribute('href');
+        if (!href || href === '#') return;
+        const target = document.querySelector(href);
+        if (!target) return;
+        e.preventDefault();
+        target.scrollIntoView({ behavior: preferReduced ? 'auto' : 'smooth', block: 'start' });
+      });
+    });
+
+    const SIM_TRACKS = [
+      { title: 'Oxidized Signal', artist: 'Analog Echo', context: 'Liked Songs' },
+      { title: 'Sub-Zero Latency', artist: 'Native WebView Ensemble', context: 'Rusty Beats' },
+      { title: 'Night Shift Compiler', artist: 'Modular Signals', context: 'Deep Focus Code' },
+      { title: 'Copperline Keys', artist: 'Carbon & Tape', context: 'Night Drive Synth' }
+    ];
+
+    let trackIdx = 0;
+    let isPlaying = true;
+    let shieldOn = true;
+    let spotdlEnabled = true;
+    let blockedCount = 14;
+    let simVol = 82;
+    let simMuted = false;
+
     const zoneTag = document.getElementById('zoneTag');
     const zoneNote = document.getElementById('zoneNote');
+    const simTitlebar = document.querySelector('.rms-sim-titlebar');
+    const simDownloadBtn = document.getElementById('simDownloadBtn');
+    const simShieldBtn = document.getElementById('simShieldBtn');
+    const simVolBox = document.querySelector('.rms-cap-vol');
+    const simPopover = document.getElementById('simPopover');
+    const simPopTitle = document.getElementById('simPopTitle');
+    const simPopBody = document.getElementById('simPopBody');
+    const simWindow = document.getElementById('simWindow');
+    const simMinOverlay = document.getElementById('simMinimizedOverlay');
+
+    const titleEl = document.getElementById('trackTitleDemo');
+    const timerEl = document.getElementById('trackTimerDemo');
+    const mixerRange = document.getElementById('mixerRangeInput');
+    const mixerReadout = document.getElementById('mixerValueReadout');
+    const simVolRange = document.getElementById('simVolumeRange');
+    const simVolLabel = document.getElementById('simVolumeLabel');
+    const simBarVolText = document.getElementById('simBarVolText');
+    const simPlayBtn = document.getElementById('simPlayBtn');
+    const simScrub = document.getElementById('simScrubRange');
+    const simElapsed = document.getElementById('simElapsed');
+
+    const formatTime = (secs) => {
+      const m = String(Math.floor(secs / 60)).padStart(2, '0');
+      const s = String(secs % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    };
+
+    const syncVolume = (val, muted) => {
+      simVol = Math.max(0, Math.min(100, Number(val)));
+      simMuted = muted;
+      const shown = simMuted ? 'Muted' : `${simVol}%`;
+      if (simVolRange) simVolRange.value = String(simVol);
+      if (simVolLabel) simVolLabel.textContent = shown;
+      if (simBarVolText) simBarVolText.textContent = `Vol ${shown}`;
+      if (mixerRange) mixerRange.value = String(simVol);
+      if (mixerReadout) mixerReadout.textContent = shown;
+    };
+
+    const syncTrackUi = () => {
+      const t = SIM_TRACKS[trackIdx];
+      document.getElementById('simNpContext').textContent = t.context;
+      document.getElementById('simNpBigTitle').textContent = t.title.toUpperCase();
+      document.getElementById('simNpTrack').textContent = t.title;
+      document.getElementById('simNpArtist').textContent = t.artist;
+      document.getElementById('simBarTrack').textContent = t.title;
+      document.getElementById('simBarArtist').textContent = t.artist;
+
+      if (simPlayBtn) {
+        simPlayBtn.innerHTML = isPlaying
+          ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>'
+          : '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
+      }
+
+      document.querySelectorAll('.rms-lib-btn').forEach((b) => {
+        b.classList.toggle('is-selected', Number(b.dataset.trackIdx) === trackIdx);
+      });
+      document.querySelectorAll('.rms-quick-btn').forEach((b) => {
+        b.classList.toggle('is-playing', Number(b.dataset.trackIdx) === trackIdx);
+      });
+
+      if (titleEl) titleEl.textContent = `${t.title} — ${t.artist}`;
+      if (timerEl) {
+        const cur = formatTime(Number(simScrub?.value || 102));
+        timerEl.textContent = `${isPlaying ? 'PLAYING' : 'PAUSED'} • ${cur} / 03:18`;
+      }
+    };
+
+    const showPopover = (title, html) => {
+      if (!simPopover || !simPopTitle || !simPopBody) return;
+      simPopTitle.textContent = title;
+      simPopBody.innerHTML = html;
+      simPopover.classList.remove('is-hidden');
+    };
+
+    const clearSpotlights = () => {
+      simTitlebar?.classList.remove('is-spotlight');
+      simDownloadBtn?.classList.remove('is-spotlight');
+      simShieldBtn?.classList.remove('is-spotlight');
+      simVolBox?.classList.remove('is-spotlight');
+    };
+
+    const openDownloadPopover = () => {
+      const slug = SIM_TRACKS[trackIdx].title.toLowerCase().replace(/\s+/g, '-');
+      if (!spotdlEnabled) {
+        showPopover(
+          'spotdl Downloads Disabled',
+          `<div>You declined spotdl setup, so the Download button stays grayed out cleanly.</div>
+           <button type="button" class="btn btn-hairline" id="popEnableSpotdl">Re-enable spotdl Option</button>`
+        );
+        document.getElementById('popEnableSpotdl')?.addEventListener('click', () => {
+          spotdlEnabled = true;
+          simDownloadBtn?.classList.remove('disabled-dl');
+          openDownloadPopover();
+        });
+        return;
+      }
+
+      showPopover(
+        'spotdl CLI Launcher (Optional)',
+        `<div>Runs <code>spotdl</code> in your terminal into a chosen folder, or decline if you only want the client.</div>
+         <div class="rms-pop-cmd">&gt; spotdl "https://open.spotify.com/track/${slug}"</div>
+         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+           <button type="button" class="btn btn-hairline" id="popDeclineSpotdl">Decline &amp; Gray Out</button>
+         </div>`
+      );
+      document.getElementById('popDeclineSpotdl')?.addEventListener('click', () => {
+        spotdlEnabled = false;
+        simDownloadBtn?.classList.add('disabled-dl');
+        openDownloadPopover();
+      });
+    };
+
+    const openShieldPopover = () => {
+      const nextStatus = shieldOn ? 'Pause Shield' : 'Enable Shield';
+      showPopover(
+        `Brave Adblock (${shieldOn ? 'Active' : 'Paused'})`,
+        `<div>Blocked requests this session: <strong class="tabular">${blockedCount}</strong></div>
+         <div class="rms-pop-cmd">adeventtracker.spotify.com • BLOCKED<br/>doubleclick.net/pagead • BLOCKED</div>
+         <button type="button" class="btn btn-hairline" id="popToggleShield">${nextStatus}</button>`
+      );
+      document.getElementById('popToggleShield')?.addEventListener('click', () => {
+        shieldOn = !shieldOn;
+        simShieldBtn?.classList.toggle('is-on', shieldOn);
+        simShieldBtn?.setAttribute('aria-pressed', String(shieldOn));
+        const banner = document.getElementById('simAdStatusBanner');
+        if (banner) banner.textContent = shieldOn ? 'Ad Shield: Active' : 'Ad Shield: Paused';
+        openShieldPopover();
+      });
+    };
+
+    // Hotspot chips spotlight & activate the matching interactive control
     document.querySelectorAll('.hotspot-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         const key = chip.dataset.zone;
@@ -158,43 +316,201 @@
         document.querySelectorAll('.hotspot-chip').forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
         if (zoneTag) zoneTag.textContent = info.tag;
         if (zoneNote) zoneNote.textContent = info.note;
+
+        clearSpotlights();
+        simMinOverlay?.classList.add('is-hidden');
+        if (key === 'titlebar') {
+          simTitlebar?.classList.add('is-spotlight');
+          simPopover?.classList.add('is-hidden');
+        } else if (key === 'adblock') {
+          simShieldBtn?.classList.add('is-spotlight');
+          openShieldPopover();
+        } else if (key === 'mixer') {
+          simVolBox?.classList.add('is-spotlight');
+          simPopover?.classList.add('is-hidden');
+        } else if (key === 'spotdl') {
+          simDownloadBtn?.classList.add('is-spotlight');
+          openDownloadPopover();
+        }
       });
     });
 
-    // Mixer Slider
-    const slider = document.getElementById('mixerRangeInput');
-    const readout = document.getElementById('mixerValueReadout');
-    slider?.addEventListener('input', () => {
-      if (readout) readout.textContent = `${slider.value}%`;
+    simDownloadBtn?.addEventListener('click', openDownloadPopover);
+    simShieldBtn?.addEventListener('click', openShieldPopover);
+
+    document.getElementById('simAdBreakBtn')?.addEventListener('click', () => {
+      const banner = document.getElementById('simAdStatusBanner');
+      if (shieldOn) {
+        blockedCount += 1;
+        document.getElementById('simShieldCount').textContent = String(blockedCount);
+        if (banner) banner.textContent = `Intercepted & skipped ad slot #${blockedCount}`;
+      } else if (banner) {
+        banner.textContent = 'Ad break playing (Shield is paused)';
+      }
     });
 
-    // Taskbar Demo Track Switcher
-    const tracks = [
-      'Oxidized Signal — Analog Echo',
-      'Sub-Zero Latency — Native WebView',
-      'Night Shift Compiler — Modular Keys'
-    ];
-    let idx = 0;
-    let playing = true;
-    const titleEl = document.getElementById('trackTitleDemo');
-    const timerEl = document.getElementById('trackTimerDemo');
-    const updateTrack = () => {
-      if (titleEl) titleEl.textContent = tracks[idx];
-      if (timerEl) timerEl.textContent = `${playing ? 'PLAYING' : 'PAUSED'} • 01:42 / 03:18`;
+    document.getElementById('simPopClose')?.addEventListener('click', () => {
+      simPopover?.classList.add('is-hidden');
+    });
+
+    document.getElementById('simMuteBtn')?.addEventListener('click', () => {
+      syncVolume(simVol, !simMuted);
+    });
+
+    simVolRange?.addEventListener('input', () => syncVolume(simVolRange.value, false));
+    mixerRange?.addEventListener('input', () => syncVolume(mixerRange.value, false));
+
+    document.getElementById('simMinBtn')?.addEventListener('click', () => {
+      simPopover?.classList.add('is-hidden');
+      simMinOverlay?.classList.remove('is-hidden');
+    });
+    document.getElementById('simRestoreBtn')?.addEventListener('click', () => {
+      simMinOverlay?.classList.add('is-hidden');
+    });
+    document.getElementById('simMaxBtn')?.addEventListener('click', () => {
+      simWindow?.classList.toggle('is-expanded');
+    });
+    document.getElementById('simResetBtn')?.addEventListener('click', () => {
+      clearSpotlights();
+      spotdlEnabled = true;
+      simDownloadBtn?.classList.remove('disabled-dl');
+      simPopover?.classList.add('is-hidden');
+      simMinOverlay?.classList.add('is-hidden');
+      simWindow?.classList.remove('is-expanded');
+      syncVolume(82, false);
+    });
+
+    // Playlist / track picking & live search filter
+    document.querySelectorAll('[data-track-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        trackIdx = Number(btn.dataset.trackIdx) % SIM_TRACKS.length;
+        isPlaying = true;
+        syncTrackUi();
+      });
+    });
+
+    const filterCards = () => {
+      const q = (document.getElementById('simSearchInput')?.value || '').trim().toLowerCase();
+      const activeCat = document.querySelector('.rms-sp-chip.is-selected')?.dataset.cat || 'all';
+      document.querySelectorAll('#simQuickGrid .rms-quick-btn, #simMixGrid .rms-mix-tile').forEach((el) => {
+        const catMatch = activeCat === 'all' || el.dataset.cat === activeCat;
+        const textMatch = !q || el.textContent.toLowerCase().includes(q);
+        el.classList.toggle('is-filtered-out', !(catMatch && textMatch));
+      });
     };
-    document.getElementById('btnPlayDemo')?.addEventListener('click', () => {
-      playing = !playing;
-      updateTrack();
+
+    document.querySelectorAll('.rms-sp-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.rms-sp-chip').forEach((c) => c.classList.toggle('is-selected', c === chip));
+        filterCards();
+      });
     });
-    document.getElementById('btnPrevDemo')?.addEventListener('click', () => {
-      idx = (idx - 1 + tracks.length) % tracks.length;
-      playing = true;
-      updateTrack();
+
+    document.getElementById('simSearchInput')?.addEventListener('input', filterCards);
+    document.getElementById('simHomeBtn')?.addEventListener('click', () => {
+      const input = document.getElementById('simSearchInput');
+      if (input) input.value = '';
+      document.querySelector('.rms-sp-chip[data-cat="all"]')?.click();
     });
-    document.getElementById('btnNextDemo')?.addEventListener('click', () => {
-      idx = (idx + 1) % tracks.length;
-      playing = true;
-      updateTrack();
+
+    // Transport sync (bottom bar + Section 02 taskbar bar)
+    const togglePlay = () => {
+      isPlaying = !isPlaying;
+      syncTrackUi();
+    };
+    const nextTrack = () => {
+      trackIdx = (trackIdx + 1) % SIM_TRACKS.length;
+      isPlaying = true;
+      syncTrackUi();
+    };
+    const prevTrack = () => {
+      trackIdx = (trackIdx - 1 + SIM_TRACKS.length) % SIM_TRACKS.length;
+      isPlaying = true;
+      syncTrackUi();
+    };
+
+    simPlayBtn?.addEventListener('click', togglePlay);
+    document.getElementById('simNextBtn')?.addEventListener('click', nextTrack);
+    document.getElementById('simPrevBtn')?.addEventListener('click', prevTrack);
+    document.getElementById('btnPlayDemo')?.addEventListener('click', togglePlay);
+    document.getElementById('btnNextDemo')?.addEventListener('click', nextTrack);
+    document.getElementById('btnPrevDemo')?.addEventListener('click', prevTrack);
+
+    simScrub?.addEventListener('input', () => {
+      if (simElapsed) simElapsed.textContent = formatTime(Number(simScrub.value));
+      syncTrackUi();
+    });
+
+    if (!preferReduced) {
+      setInterval(() => {
+        if (!isPlaying || !simScrub) return;
+        const nextVal = (Number(simScrub.value) + 1) % 198;
+        simScrub.value = String(nextVal);
+        if (simElapsed) simElapsed.textContent = formatTime(nextVal);
+        if (timerEl) timerEl.textContent = `PLAYING • ${formatTime(nextVal)} / 03:18`;
+      }, 1000);
+    }
+
+    syncTrackUi();
+    syncVolume(82, false);
+
+    // GitHub Feedback / Feature Request Builder
+    let fbKind = 'feature';
+    const fbFeatureBtn = document.getElementById('fbTypeFeature');
+    const fbBugBtn = document.getElementById('fbTypeBug');
+    const fbTitle = document.getElementById('fbTitleInput');
+    const fbBody = document.getElementById('fbBodyInput');
+    const fbOpen = document.getElementById('fbOpenGithub');
+    const fbCopy = document.getElementById('fbCopyTemplate');
+
+    const buildFeedbackMarkdown = () => {
+      const osText = PLATFORMS[activeOs]?.title || 'Desktop';
+      const detail = (fbBody?.value || '').trim() || '_Describe what should happen here._';
+      if (fbKind === 'bug') {
+        return `### Environment\n- OS: ${osText}\n- Client Version: ${latestTag}\n\n### What happened?\n${detail}\n`;
+      }
+      return `### Proposed Feature / Feedback\n${detail}\n\n### Target OS\n- ${osText}\n`;
+    };
+
+    const syncFeedbackHref = () => {
+      if (!fbOpen) return;
+      const prefix = fbKind === 'bug' ? '[Bug]: ' : '[Feature]: ';
+      const title = prefix + ((fbTitle?.value || '').trim() || 'Short summary');
+      const template = fbKind === 'bug' ? 'bug_report.yml' : 'feature_request.yml';
+      const params = new URLSearchParams({
+        template,
+        title,
+        body: buildFeedbackMarkdown()
+      });
+      fbOpen.href = `https://github.com/${REPO}/issues/new?${params.toString()}`;
+    };
+
+    fbFeatureBtn?.addEventListener('click', () => {
+      fbKind = 'feature';
+      fbFeatureBtn.setAttribute('aria-pressed', 'true');
+      fbBugBtn?.setAttribute('aria-pressed', 'false');
+      syncFeedbackHref();
+    });
+    fbBugBtn?.addEventListener('click', () => {
+      fbKind = 'bug';
+      fbFeatureBtn?.setAttribute('aria-pressed', 'false');
+      fbBugBtn.setAttribute('aria-pressed', 'true');
+      syncFeedbackHref();
+    });
+    fbTitle?.addEventListener('input', syncFeedbackHref);
+    fbBody?.addEventListener('input', syncFeedbackHref);
+    syncFeedbackHref();
+
+    fbCopy?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(buildFeedbackMarkdown());
+        fbCopy.textContent = 'Copied Markdown';
+        setTimeout(() => {
+          fbCopy.textContent = 'Copy Markdown';
+        }, 1600);
+      } catch {
+        // Ignored
+      }
     });
 
     // Copy Command with optical blur icon crossfade
@@ -214,24 +530,6 @@
       } catch {
         // Clipboard permission ignored
       }
-    });
-
-    // Motion Pause Toggle
-    const motionBtn = document.getElementById('motionToggleBtn');
-    const mPause = motionBtn?.querySelector('[data-icon-pause]');
-    const mPlay = motionBtn?.querySelector('[data-icon-play]');
-    let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const syncMotion = () => {
-      document.body.dataset.motion = paused ? 'paused' : 'active';
-      motionBtn?.setAttribute('aria-pressed', String(paused));
-      motionBtn?.setAttribute('aria-label', paused ? 'Resume indicator motion' : 'Pause indicator motion');
-      mPause?.classList.toggle('is-hidden', paused);
-      mPlay?.classList.toggle('is-hidden', !paused);
-    };
-    syncMotion();
-    motionBtn?.addEventListener('click', () => {
-      paused = !paused;
-      syncMotion();
     });
   }
 

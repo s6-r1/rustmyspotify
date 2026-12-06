@@ -41,7 +41,7 @@
         "name": "RustMySpotify",
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "Windows 10, Windows 11, macOS 12+, Linux x64",
-        "softwareVersion": "0.2.0",
+        "softwareVersion": "0.2.1",
         "license": "https://opensource.org/licenses/MIT",
         "url": "https://rustmyspotify.pages.dev/",
         "downloadUrl": "https://github.com/yvs1n/rustmyspotify/releases/latest",
@@ -96,35 +96,17 @@
       <a class="brand-cell" href="#top">
         <img class="brand-mark" src="assets/logo-rusted.svg" alt="" width="28" height="28" />
         <span class="brand-name">RustMySpotify</span>
-        <span class="version-pill tabular" data-latest-version>v0.2.0</span>
       </a>
 
       <nav class="nav-cell" aria-label="Primary navigation">
         <a href="#anatomy">Anatomy</a>
         <a href="#controls">Controls</a>
         <a href="#downloads">Downloads</a>
-        <a href="#faq">FAQ</a>
+        <a href="#feedback">Feedback</a>
         <a href="https://github.com/yvs1n/rustmyspotify" target="_blank" rel="noopener noreferrer">Source</a>
       </nav>
 
       <div class="actions-cell">
-        <button
-          type="button"
-          class="icon-btn"
-          id="motionToggleBtn"
-          aria-pressed="false"
-          aria-label="Pause indicator motion"
-          title="Pause or resume motion"
-        >
-          <svg class="blur-swap" data-icon-pause width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
-            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
-            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
-          </svg>
-          <svg class="blur-swap is-hidden" data-icon-play width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="6 4 20 12 6 20 6 4"></polygon>
-          </svg>
-        </button>
-
         <a class="btn btn-signal" href="#downloads">Download</a>
       </div>
     </div>
@@ -155,7 +137,7 @@
                 <polyline points="7 10 12 15 17 10"></polyline>
                 <line x1="12" y1="15" x2="12" y2="3"></line>
               </svg>
-              <span id="heroPrimaryLabel">Download v0.2.0</span>
+              <span id="heroPrimaryLabel">Download v0.2.1</span>
             </a>
             <a class="btn btn-hairline" href="https://github.com/yvs1n/rustmyspotify" target="_blank" rel="noopener noreferrer">
               GitHub Repo
@@ -165,16 +147,16 @@
         </div>
       </div>
 
-      <!-- Dominant 12-Col Interactive Software Stage -->
+      <!-- Dominant 12-Col Interactive RustMySpotify Simulator -->
       <div class="grid-12">
-        <div class="product-stage-shell">
+        <div class="product-stage-shell" id="interactiveShell">
           <div class="stage-bar">
             <div class="stage-id">
               <img src="assets/logo-rusted.svg" alt="" width="18" height="18" />
-              <span>rustmyspotify.exe • Live Window Frame</span>
+              <span>Interactive Window Preview — Click titlebar, search, playlists, or playback</span>
             </div>
 
-            <div class="stage-hotspots" role="group" aria-label="Inspect interface zones">
+            <div class="stage-hotspots" role="group" aria-label="Jump to simulated feature">
               <button type="button" class="hotspot-chip" aria-pressed="true" data-zone="titlebar">01 Custom Titlebar</button>
               <button type="button" class="hotspot-chip" aria-pressed="false" data-zone="adblock">02 Brave Adblock</button>
               <button type="button" class="hotspot-chip" aria-pressed="false" data-zone="mixer">03 Per-App Audio</button>
@@ -182,23 +164,219 @@
             </div>
           </div>
 
-          <div class="stage-viewport">
-            <img
-              src="assets/app-showcase.png"
-              alt="RustMySpotify desktop interface displaying custom titlebar controls, sample playlists, and native player bar"
-              width="1296"
-              height="829"
-              fetchpriority="high"
-              loading="eager"
-            />
-          </div>
-
           <div class="stage-callout-bar" id="zoneCalloutBar">
             <div>
               <strong id="zoneTag">01 / Custom Titlebar</strong>
-              <span id="zoneNote">A 38px top strip holds window buttons, shield count, volume percentage, and the download trigger so the player stays unobstructed underneath.</span>
+              <span id="zoneNote">Click any control in the black top strip below—toggle the ad shield, drag the volume slider, test spotdl, or play sample tracks.</span>
             </div>
-            <span class="version-pill tabular">1296 × 829</span>
+            <span class="version-pill tabular">Interactive Demo</span>
+          </div>
+
+          <!-- Interactive Simulated RustMySpotify Desktop Client -->
+          <div class="rms-sim-window" id="simWindow" aria-label="Interactive RustMySpotify application window preview">
+            <!-- Simulated 38px RustMySpotify Custom Titlebar -->
+            <div class="rms-sim-titlebar">
+              <div class="rms-sim-winbrand">
+                <img src="assets/logo-rusted.svg" alt="" width="16" height="16" />
+                <span>Spotify</span>
+              </div>
+
+              <div class="rms-sim-wincapsule">
+                <button type="button" class="rms-cap-btn" id="simDownloadBtn" title="Trigger spotdl folder prompt simulation">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  <span>Download</span>
+                </button>
+
+                <button type="button" class="rms-cap-btn rms-cap-shield is-on" id="simShieldBtn" aria-pressed="true" title="Toggle ad-block shield & view blocked log">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  </svg>
+                  <span class="tabular" id="simShieldCount">14</span>
+                </button>
+
+                <div class="rms-cap-vol" title="Adjust per-app audio mixer">
+                  <button type="button" class="rms-cap-mute" id="simMuteBtn" aria-label="Mute simulated audio">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                  </button>
+                  <input id="simVolumeRange" type="range" min="0" max="100" value="82" aria-label="Simulated app volume" />
+                  <span class="tabular" id="simVolumeLabel">82%</span>
+                </div>
+              </div>
+
+              <div class="rms-sim-winbtns">
+                <button type="button" id="simMinBtn" aria-label="Minimize preview">
+                  <svg width="11" height="11" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><line x1="2" y1="6" x2="10" y2="6"></line></svg>
+                </button>
+                <button type="button" id="simMaxBtn" aria-label="Toggle expanded preview">
+                  <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="1"></rect></svg>
+                </button>
+                <button type="button" id="simResetBtn" aria-label="Reset interactive state">
+                  <svg width="11" height="11" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><line x1="2" y1="2" x2="10" y2="10"></line><line x1="10" y1="2" x2="2" y2="10"></line></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Simulated Titlebar Popovers (Shield / spotdl) -->
+            <div class="rms-sim-popover is-hidden" id="simPopover">
+              <div class="rms-pop-head">
+                <strong id="simPopTitle">Brave Adblock Engine</strong>
+                <button type="button" id="simPopClose" aria-label="Close popover">Close</button>
+              </div>
+              <div class="rms-pop-body" id="simPopBody"></div>
+            </div>
+
+            <!-- Minimized Taskbar Notice -->
+            <div class="rms-sim-minimized is-hidden" id="simMinimizedOverlay">
+              <p>Minimized to Windows Taskbar — hover controls stay active in the taskbar thumbnail.</p>
+              <button type="button" class="btn btn-signal" id="simRestoreBtn">Restore Window</button>
+            </div>
+
+            <!-- Simulated Spotify Web Header -->
+            <div class="rms-sp-header">
+              <svg class="rms-sp-mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm5.04 15.87a.69.69 0 0 1-.94.23c-2.58-1.58-5.82-1.93-9.64-1.06a.69.69 0 1 1-.3-1.35c4.18-.95 7.77-.54 10.65 1.22.33.2.43.63.23.96zm1.34-2.99a.86.86 0 0 1-1.18.28c-2.95-1.81-7.45-2.34-10.94-1.28a.86.86 0 0 1-.5-1.64c3.99-1.21 8.94-.62 12.34 1.47.4.24.53.77.28 1.17zm.12-3.11c-3.54-2.1-9.38-2.3-12.76-1.27a1.03 1.03 0 1 1-.6-1.97c3.88-1.18 10.33-.95 14.41 1.47a1.03 1.03 0 0 1-1.05 1.77z"/>
+              </svg>
+
+              <div class="rms-sp-searchwrap">
+                <button type="button" class="rms-sp-home" id="simHomeBtn" aria-label="Reset search filter">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M13.5 1.515a3 3 0 0 0-3 0L3 5.845a2 2 0 0 0-1 1.732V21a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-6h4v6a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V7.577a2 2 0 0 0-1-1.732l-7.5-4.33z"/>
+                  </svg>
+                </button>
+                <label class="rms-sp-searchpill">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+                  </svg>
+                  <input id="simSearchInput" type="search" placeholder="Filter sample playlists or tracks..." aria-label="Filter sample playlists" />
+                </label>
+              </div>
+
+              <div class="rms-sp-rightbar">
+                <button type="button" class="rms-sim-adtest" id="simAdBreakBtn">Simulate Ad Break</button>
+                <span class="rms-sim-avatar" aria-hidden="true">R</span>
+              </div>
+            </div>
+
+            <!-- Simulated 3-Column Spotify Body -->
+            <div class="rms-sp-body">
+              <aside class="rms-sp-pane rms-sp-sidebar">
+                <div class="rms-pane-label">Your Library</div>
+                <div class="rms-lib-items" id="simLibList">
+                  <button type="button" class="rms-lib-btn is-selected" data-track-idx="0">
+                    <span class="rms-tile rms-g1">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.35-9.6-9.1C.85 8.4 3.2 4.5 6.8 4.5c2 0 3.7 1.1 5.2 2.8 1.5-1.7 3.2-2.8 5.2-2.8 3.6 0 5.95 3.9 4.4 7.4C19.5 16.65 12 21 12 21z"/></svg>
+                    </span>
+                    <span><strong>Liked Songs</strong><small>128 sample tracks</small></span>
+                  </button>
+                  <button type="button" class="rms-lib-btn" data-track-idx="1">
+                    <span class="rms-tile rms-g2">RB</span>
+                    <span><strong>Rusty Beats</strong><small>Playlist • Demo</small></span>
+                  </button>
+                  <button type="button" class="rms-lib-btn" data-track-idx="2">
+                    <span class="rms-tile rms-g3">FC</span>
+                    <span><strong>Deep Focus Code</strong><small>46 sample tracks</small></span>
+                  </button>
+                  <button type="button" class="rms-lib-btn" data-track-idx="3">
+                    <span class="rms-tile rms-g4">SW</span>
+                    <span><strong>Night Drive Synth</strong><small>Album • Analog Echo</small></span>
+                  </button>
+                </div>
+              </aside>
+
+              <div class="rms-sp-pane rms-sp-main">
+                <div class="rms-sp-chips" role="group" aria-label="Filter home shelves">
+                  <button type="button" class="rms-sp-chip is-selected" data-cat="all">All</button>
+                  <button type="button" class="rms-sp-chip" data-cat="music">Music</button>
+                  <button type="button" class="rms-sp-chip" data-cat="focus">Focus</button>
+                </div>
+
+                <div class="rms-quick-tracks" id="simQuickGrid">
+                  <button type="button" class="rms-quick-btn is-playing" data-track-idx="0" data-cat="music">
+                    <span class="rms-q-art rms-g3">01</span><span>Oxidized Signal</span>
+                  </button>
+                  <button type="button" class="rms-quick-btn" data-track-idx="1" data-cat="focus">
+                    <span class="rms-q-art rms-g2">SW</span><span>Sub-Zero Latency</span>
+                  </button>
+                  <button type="button" class="rms-quick-btn" data-track-idx="2" data-cat="focus">
+                    <span class="rms-q-art rms-g4">DF</span><span>Night Shift Compiler</span>
+                  </button>
+                  <button type="button" class="rms-quick-btn" data-track-idx="3" data-cat="music">
+                    <span class="rms-q-art rms-g5">LF</span><span>Copperline Keys</span>
+                  </button>
+                </div>
+
+                <div class="rms-pane-label" style="margin-top: 0.9rem;">Made For Demo</div>
+                <div class="rms-mix-cards" id="simMixGrid">
+                  <button type="button" class="rms-mix-tile" data-track-idx="0" data-cat="music">
+                    <span class="rms-mix-art rms-g5">DISCOVER<br/>WEEKLY</span>
+                    <strong>Discover Weekly</strong>
+                  </button>
+                  <button type="button" class="rms-mix-tile" data-track-idx="1" data-cat="focus">
+                    <span class="rms-mix-art rms-g2">OXIDIZED<br/>WAVES</span>
+                    <strong>Oxidized Waves</strong>
+                  </button>
+                  <button type="button" class="rms-mix-tile" data-track-idx="2" data-cat="focus">
+                    <span class="rms-mix-art rms-g4">FOCUS<br/>FLOW</span>
+                    <strong>Focus Flow</strong>
+                  </button>
+                </div>
+              </div>
+
+              <aside class="rms-sp-pane rms-sp-nowplaying">
+                <div class="rms-pane-label" id="simNpContext">Now Playing</div>
+                <div class="rms-np-cover" id="simNpCover">
+                  <span class="rms-np-badge">SAMPLE SESSION</span>
+                  <strong id="simNpBigTitle">OXIDIZED SIGNAL</strong>
+                </div>
+                <div class="rms-np-meta">
+                  <strong id="simNpTrack">Oxidized Signal</strong>
+                  <span id="simNpArtist">Analog Echo</span>
+                </div>
+                <div class="rms-np-status" id="simAdStatusBanner">Ad Shield: Ready</div>
+              </aside>
+            </div>
+
+            <!-- Simulated Spotify Transport Bar -->
+            <div class="rms-sp-player">
+              <div class="rms-pl-left">
+                <span class="rms-pl-dot" id="simPlDot"></span>
+                <div>
+                  <strong id="simBarTrack">Oxidized Signal</strong>
+                  <small id="simBarArtist">Analog Echo</small>
+                </div>
+              </div>
+
+              <div class="rms-pl-center">
+                <div class="rms-pl-btns">
+                  <button type="button" id="simPrevBtn" aria-label="Previous track">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"></polygon><rect x="5" y="4" width="2" height="16"></rect></svg>
+                  </button>
+                  <button type="button" class="rms-pl-play" id="simPlayBtn" aria-label="Play or pause simulation">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                  </button>
+                  <button type="button" id="simNextBtn" aria-label="Next track">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><rect x="17" y="4" width="2" height="16"></rect></svg>
+                  </button>
+                </div>
+                <div class="rms-pl-scrub">
+                  <span class="tabular" id="simElapsed">01:42</span>
+                  <input id="simScrubRange" type="range" min="0" max="198" value="102" aria-label="Track progress" />
+                  <span class="tabular">03:18</span>
+                </div>
+              </div>
+
+              <div class="rms-pl-right">
+                <span class="tabular" id="simBarVolText">Vol 82%</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -447,7 +625,7 @@
               <div>
                 <span>Tag Stream</span>
                 <a href="https://github.com/yvs1n/rustmyspotify/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">
-                  <code class="tabular" id="releaseChecksumsLink">v0.2.0 • SHA256SUMS.txt</code>
+                  <code class="tabular" id="releaseChecksumsLink">v0.2.1 • SHA256SUMS.txt</code>
                 </a>
               </div>
             </div>
@@ -505,6 +683,41 @@
         </div>
       </div>
     </section>
+    <!-- Section 05: 4 / 8 Feature Request & Feedback GitHub Template -->
+    <section class="section-band" id="feedback">
+      <div class="grid-12">
+        <div class="rail-sticky">
+          <span class="col-index">06 / Feedback &amp; Roadmap</span>
+          <h2 class="section-heading">Missing something or spotted a bug?</h2>
+          <p class="section-copy">
+            Pick a template below, add a quick note, and open it pre-filled on GitHub Issues—same workflow built into the desktop app’s settings menu.
+          </p>
+        </div>
+
+        <div class="work-span-8">
+          <div class="release-stage">
+            <div class="os-rail" style="display:flex; border-top:0; gap:8px;" role="tablist" aria-label="GitHub issue type">
+              <button type="button" class="hotspot-chip" id="fbTypeFeature" aria-pressed="true">Feature Request</button>
+              <button type="button" class="hotspot-chip" id="fbTypeBug" aria-pressed="false">Bug Report</button>
+            </div>
+
+            <div class="mixer-box" style="background:var(--surface-0);">
+              <label for="fbTitleInput" style="font-size:0.78rem; font-weight:600; color:var(--ink-secondary);">Short Title / Summary</label>
+              <input id="fbTitleInput" type="text" class="fb-input" placeholder="Add global hotkey for mini-player mode..." />
+              <label for="fbBodyInput" style="font-size:0.78rem; font-weight:600; color:var(--ink-secondary);">Template Details</label>
+              <textarea id="fbBodyInput" rows="4" class="fb-input" placeholder="What should change, and which OS (Windows / macOS / Linux) are you running?"></textarea>
+            </div>
+
+            <div class="hero-cta-group">
+              <a class="btn btn-signal" id="fbOpenGithub" href="https://github.com/yvs1n/rustmyspotify/issues/new?template=feature_request.yml" target="_blank" rel="noopener noreferrer">
+                Open GitHub Template
+              </a>
+              <button type="button" class="btn btn-hairline" id="fbCopyTemplate">Copy Markdown</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -513,6 +726,7 @@
         <div class="brand-cell">
           <img class="brand-mark" src="assets/logo-rusted.svg" alt="" width="24" height="24" />
           <span class="brand-name">RustMySpotify</span>
+          <span class="version-pill tabular" data-latest-version>v0.2.1</span>
         </div>
         <p class="footer-note">Built by <a href="https://yassinr.me" target="_blank" rel="noopener noreferrer" style="text-decoration: underline; text-underline-offset: 3px; color: var(--ink-secondary);">yassinr.me</a> under MIT. Not affiliated with Spotify AB.</p>
       </div>

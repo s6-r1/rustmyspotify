@@ -499,16 +499,9 @@ button {
   background: oklch(0.11 0 0);
 }
 
-.stage-viewport img {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1296 / 829;
-}
-
-/* Interactive callout strip docked right to bottom edge of software frame */
 .stage-callout-bar {
-  margin-top: 0.55rem;
-  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.6rem;
+  padding: 0.65rem 0.9rem;
   border-radius: var(--stage-inner-radius);
   background: var(--surface-2);
   border: 1px solid var(--rule-hairline);
@@ -517,6 +510,620 @@ button {
   justify-content: space-between;
   gap: 1rem;
   font-size: 0.84rem;
+}
+
+/* ==========================================================================
+   Interactive RustMySpotify Simulator Window
+   ========================================================================== */
+
+.rms-sim-window {
+  position: relative;
+  border-radius: var(--stage-inner-radius);
+  border: 1px solid var(--rule-hairline);
+  background: #000000;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.rms-sim-window.is-expanded {
+  border-color: var(--signal-green);
+}
+
+.rms-sim-titlebar {
+  height: 40px;
+  padding: 0 12px;
+  background: #050505;
+  border-bottom: 1px solid var(--rule-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: box-shadow 180ms ease;
+}
+
+.rms-sim-titlebar.is-spotlight {
+  box-shadow: inset 0 0 0 1.5px var(--signal-green);
+}
+
+.rms-sim-winbrand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.rms-sim-wincapsule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: #141416;
+  border: 1px solid var(--rule-hairline);
+}
+
+.rms-cap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.rms-cap-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink-primary);
+}
+
+.rms-cap-btn.is-spotlight,
+.rms-cap-vol.is-spotlight {
+  box-shadow: 0 0 0 1.5px var(--signal-green);
+  background: oklch(0.774 0.214 148.5 / 0.14);
+}
+
+.rms-cap-btn.disabled-dl {
+  opacity: 0.34;
+  color: var(--ink-muted);
+}
+
+.fb-input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: var(--surface-1);
+  border: 1px solid var(--rule-hairline);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  resize: vertical;
+}
+
+.fb-input:focus {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.rms-cap-shield.is-on {
+  color: var(--signal-green);
+}
+
+.rms-cap-vol {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.rms-cap-vol input[type="range"] {
+  width: 62px;
+  accent-color: var(--signal-green);
+  cursor: pointer;
+}
+
+.rms-cap-mute {
+  display: inline-flex;
+  color: var(--ink-secondary);
+}
+
+.rms-sim-winbtns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rms-sim-winbtns button {
+  width: 28px;
+  height: 26px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-secondary);
+}
+
+.rms-sim-winbtns button:hover {
+  background: var(--surface-2);
+  color: var(--ink-primary);
+}
+
+/* Titlebar Popover inside Simulator */
+.rms-sim-popover {
+  position: absolute;
+  top: 46px;
+  right: 14px;
+  z-index: 20;
+  width: min(350px, calc(100% - 28px));
+  background: var(--surface-2);
+  border: 1px solid var(--rule-strong);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.78rem;
+}
+
+.rms-sim-popover.is-hidden,
+.rms-sim-minimized.is-hidden {
+  display: none;
+}
+
+.rms-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 0.76rem;
+}
+
+.rms-pop-head button {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--surface-3);
+  color: var(--ink-secondary);
+  font-size: 0.7rem;
+}
+
+.rms-pop-body {
+  display: grid;
+  gap: 8px;
+  color: var(--ink-secondary);
+}
+
+.rms-pop-cmd {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #0c0c0d;
+  border: 1px solid var(--rule-hairline);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--signal-green);
+}
+
+.rms-sim-minimized {
+  padding: 48px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: #0a0a0b;
+  text-align: center;
+  color: var(--ink-secondary);
+}
+
+/* Spotify Web Header inside Simulator */
+.rms-sp-header {
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #000000;
+}
+
+.rms-sp-mark {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.rms-sp-searchwrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 420px;
+}
+
+.rms-sp-home {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #1a1a1c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rms-sp-searchpill {
+  flex: 1;
+  height: 34px;
+  border-radius: 9999px;
+  background: #1a1a1c;
+  border: 1px solid var(--rule-hairline);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-muted);
+}
+
+.rms-sp-searchpill input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 0.78rem;
+  outline: none;
+}
+
+.rms-sp-rightbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rms-sim-adtest {
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  border: 1px solid var(--rule-hairline);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.rms-sim-adtest:hover {
+  background: var(--surface-3);
+}
+
+.rms-sim-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg in oklch, var(--signal-rust), var(--signal-green));
+  color: #111111;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 3-Column Spotify Simulator Workspace */
+.rms-sp-body {
+  padding: 0 8px 8px;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr) 235px;
+  gap: 8px;
+}
+
+.rms-sp-pane {
+  background: #121213;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.rms-sp-main {
+  background: linear-gradient(180deg in oklch, oklch(0.24 0.04 150 / 0.45), #121213 48%);
+}
+
+.rms-pane-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.rms-lib-items {
+  display: grid;
+  gap: 4px;
+}
+
+.rms-lib-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 6px;
+  text-align: left;
+  width: 100%;
+}
+
+.rms-lib-btn:hover,
+.rms-lib-btn.is-selected {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.rms-lib-btn strong {
+  display: block;
+  font-size: 0.78rem;
+}
+
+.rms-lib-btn.is-selected strong {
+  color: var(--signal-green);
+}
+
+.rms-lib-btn small {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.rms-tile {
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.rms-sp-chips {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.rms-sp-chip {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.09);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.rms-sp-chip.is-selected {
+  background: #ffffff;
+  color: #121212;
+}
+
+.rms-quick-tracks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.rms-quick-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.rms-quick-btn.is-playing {
+  background: rgb(30 215 96 / 0.16);
+  color: var(--signal-green);
+}
+
+.rms-q-art {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.rms-mix-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rms-mix-tile {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.04);
+}
+
+.rms-mix-tile:hover {
+  background: rgb(255 255 255 / 0.09);
+}
+
+.rms-mix-art {
+  aspect-ratio: 1;
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  align-items: flex-end;
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.05;
+  color: #ffffff;
+}
+
+.rms-mix-tile strong {
+  font-size: 0.74rem;
+}
+
+/* Simulator Now Playing Right Sidebar */
+.rms-np-cover {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(135deg in oklch, oklch(0.55 0.16 40), oklch(0.65 0.19 148));
+  margin-bottom: 10px;
+}
+
+.rms-np-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.rms-np-cover strong {
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.rms-np-meta strong {
+  display: block;
+  font-size: 0.86rem;
+}
+
+.rms-np-meta span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.rms-np-status {
+  margin-top: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--signal-green);
+}
+
+/* Bottom Transport Bar */
+.rms-sp-player {
+  height: 62px;
+  padding: 0 14px;
+  background: #000000;
+  border-top: 1px solid var(--rule-hairline);
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 0.7fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.rms-pl-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rms-pl-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  background: linear-gradient(135deg in oklch, var(--signal-green), var(--signal-rust));
+  flex-shrink: 0;
+}
+
+.rms-pl-left strong {
+  display: block;
+  font-size: 0.78rem;
+}
+
+.rms-pl-left small {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--ink-secondary);
+}
+
+.rms-pl-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.rms-pl-btns {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--ink-secondary);
+}
+
+.rms-pl-play {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #111111;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rms-pl-scrub {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.rms-pl-scrub input[type="range"] {
+  flex: 1;
+  accent-color: #ffffff;
+  cursor: pointer;
+}
+
+.rms-pl-right {
+  text-align: right;
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.rms-g1 { background: linear-gradient(135deg in oklch, oklch(0.48 0.19 280), oklch(0.66 0.14 290)); }
+.rms-g2 { background: linear-gradient(135deg in oklch, oklch(0.54 0.16 40), oklch(0.72 0.16 65)); }
+.rms-g3 { background: linear-gradient(135deg in oklch, oklch(0.55 0.18 148), oklch(0.76 0.2 148)); }
+.rms-g4 { background: linear-gradient(135deg in oklch, oklch(0.52 0.18 240), oklch(0.74 0.14 210)); }
+.rms-g5 { background: linear-gradient(135deg in oklch, oklch(0.52 0.22 340), oklch(0.68 0.2 15)); }
+
+.is-filtered-out {
+  display: none !important;
+}
+
+@media (max-width: 900px) {
+  .rms-sp-body {
+    grid-template-columns: 1fr;
+  }
+  .rms-sp-sidebar,
+  .rms-sp-nowplaying,
+  .rms-sim-wincapsule input[type="range"] {
+    display: none;
+  }
 }
 
 .stage-callout-bar strong {
