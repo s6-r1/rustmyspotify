@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="RustMySpotify rusted Spotify logo">
+  <defs>
+    <!-- Base Spotify Green radial-linear hybrid -->
+    <linearGradient id="rms-green" x1="0.18" y1="0.08" x2="0.82" y2="0.95">
+      <stop offset="0%" stop-color="#24E066"/>
+      <stop offset="55%" stop-color="#1DB954"/>
+      <stop offset="100%" stop-color="#159A43"/>
+    </linearGradient>
+
+    <!-- Diagonal oxidized iron & burnt rust creep -->
+    <radialGradient id="rms-rust-sw" cx="0.16" cy="0.82" r="0.62">
+      <stop offset="0%" stop-color="#5A1E08" stop-opacity="0.98"/>
+      <stop offset="32%" stop-color="#9E330B" stop-opacity="0.92"/>
+      <stop offset="58%" stop-color="#D46522" stop-opacity="0.68"/>
+      <stop offset="76%" stop-color="#DE7A35" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#1DB954" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Secondary top-right & rim oxidation blotch -->
+    <radialGradient id="rms-rust-ne" cx="0.88" cy="0.22" r="0.46">
+      <stop offset="0%" stop-color="#6B2209" stop-opacity="0.94"/>
+      <stop offset="40%" stop-color="#B7410E" stop-opacity="0.72"/>
+      <stop offset="68%" stop-color="#D96B27" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#1DB954" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Bottom-right crusted pit -->
+    <radialGradient id="rms-rust-se" cx="0.78" cy="0.86" r="0.34">
+      <stop offset="0%" stop-color="#4A1706" stop-opacity="0.9"/>
+      <stop offset="52%" stop-color="#9A3410" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#1DB954" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle top highlight on bevel -->
+    <linearGradient id="rms-rim" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="45%" stop-color="#B7410E" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#3B1204" stop-opacity="0.75"/>
+    </linearGradient>
+
+    <!-- Organic rust grain filter (subtle pitted metal feel without harsh edge clipping) -->
+    <filter id="rms-patina" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="4" seed="17" result="noise"/>
+      <feColorMatrix type="matrix" in="noise" values="
+        0.55 0    0    0  0.22
+        0.22 0.14 0    0  0.07
+        0.04 0    0.04 0  0.01
+        0    0    0    0.26 0" result="rustNoise"/>
+      <feComposite in="rustNoise" in2="SourceGraphic" operator="atop" result="patched"/>
+      <feBlend in="SourceGraphic" in2="patched" mode="overlay"/>
+    </filter>
+
+    <clipPath id="rms-badge-clip">
+      <circle cx="256" cy="256" r="236"/>
+    </clipPath>
+  </defs>
+
+  <!-- Subtle grounded shadow -->
+  <circle cx="256" cy="262" r="236" fill="#000000" fill-opacity="0.45"/>
+
+  <!-- Disc + layered rust oxidation -->
+  <g clip-path="url(#rms-badge-clip)">
+    <circle cx="256" cy="256" r="236" fill="url(#rms-green)"/>
+    <circle cx="256" cy="256" r="236" fill="url(#rms-rust-sw)" filter="url(#rms-patina)"/>
+    <circle cx="256" cy="256" r="236" fill="url(#rms-rust-ne)" filter="url(#rms-patina)"/>
+    <circle cx="256" cy="256" r="236" fill="url(#rms-rust-se)"/>
+
+    <!-- Corroded edge pitting & oxidized weld specks -->
+    <circle cx="118" cy="368" r="26" fill="#4E1806" fill-opacity="0.55"/>
+    <circle cx="88" cy="312" r="18" fill="#B7410E" fill-opacity="0.48"/>
+    <circle cx="164" cy="422" r="20" fill="#DE722B" fill-opacity="0.32"/>
+    <circle cx="428" cy="144" r="17" fill="#5A1E08" fill-opacity="0.52"/>
+    <circle cx="404" cy="98" r="11" fill="#DE722B" fill-opacity="0.42"/>
+    <circle cx="386" cy="408" r="14" fill="#4A1706" fill-opacity="0.48"/>
+    <circle cx="230" cy="44" r="9" fill="#9E330B" fill-opacity="0.36"/>
+
+    <!-- Specular bevel ring -->
+    <circle cx="256" cy="256" r="233" fill="none" stroke="url(#rms-rim)" stroke-width="6"/>
+  </g>
+
+  <!-- Spotify 3 curved soundwaves in dark weathered iron-charcoal -->
+  <g fill="none" stroke="#140D0B" stroke-linecap="round">
+    <path d="M128 190 C216 164, 318 172, 396 218" stroke-width="36"/>
+    <path d="M148 264 C222 242, 306 250, 372 288" stroke-width="30"/>
+    <path d="M168 332 C226 314, 294 322, 346 352" stroke-width="24"/>
+  </g>
+
+  <!-- Subtle warm rust catchlight inside the top soundwave rim -->
+  <g fill="none" stroke="#DE722B" stroke-opacity="0.22" stroke-linecap="round">
+    <path d="M132 182 C216 157, 316 165, 392 210" stroke-width="3"/>
+    <path d="M151 257 C222 236, 304 244, 369 281" stroke-width="2.5"/>
+  </g>
+</svg>

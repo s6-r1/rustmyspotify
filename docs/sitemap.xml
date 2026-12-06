@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://rustmyspotify.pages.dev/</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://rustmyspotify.pages.dev/og-image.png</image:loc>
+      <image:title>RustMySpotify — Lightweight Native Desktop Spotify Client in Rust</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://rustmyspotify.pages.dev/assets/screenshot-main.png</image:loc>
+      <image:title>RustMySpotify desktop client window with custom titlebar controls</image:title>
+    </image:image>
+  </url>
+</urlset>

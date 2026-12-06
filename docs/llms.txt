@@ -1,0 +1,25 @@
+# RustMySpotify
+
+> A fast, lightweight desktop wrapper for Spotify built in Rust using each operating system's native webview runtime (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux) instead of bundling Chromium or Electron.
+
+## Quick Facts
+
+- **Developer / Repository:** https://github.com/yvs1n/rustmyspotify
+- **Current Release:** v0.2.0
+- **Platforms:** Windows x64 (`rustmyspotify.exe` / `RustMySpotify-win64.zip`), macOS Apple Silicon (`RustMySpotify-macos-arm64.tar.gz`), macOS Intel (`RustMySpotify-macos-x64.tar.gz`), Linux x64 (`RustMySpotify-linux-x64.tar.gz`)
+- **Architecture:** Single compiled Rust binary powered by `tao` + `wry` (`WebView2` / `WKWebView` / `WebKitGTK`), zero Chromium/Electron bundle
+- **License:** MIT
+
+## Key Capabilities
+
+1. **Dual-Layer Ad Blocking:** Network-level interception blocks telemetry, tracking beacons, and ad hosts (`sentry.io`, `doubleclick.net`, `googlesyndication.com`, Spotify `adevent`/`spclient` ad endpoints) before requests execute, paired with runtime DOM/audio ad handling and an optional live blocked-request counter in the titlebar.
+2. **Per-App Volume Mixer:** Direct volume slider (`0%–100%`) and quick mute built into the titlebar, adjusting Windows Core Audio (`IAudioSessionControl` / `ISimpleAudioVolume`) natively or web media gain on macOS and Linux.
+3. **OS Media Integration:** Windows taskbar thumbnail hover bar (Previous, Play/Pause, Next, Mute) plus hardware media key support and desktop notifications.
+4. **One-Click Track & Playlist Downloads (`spotdl`):** Titlebar download button checks for `spotdl`, opens a native OS folder picker, and spawns a terminal downloading the active track, album, or playlist directly into the selected folder.
+5. **Memory & Bandwidth Efficiency:** Native OS webview footprint avoids duplicating browser tabs, and built-in image downscaling shrinks oversized `i.scdn.co` artwork requests to match desktop display sizes.
+6. **Automatic GitHub Release Updates:** Background startup check queries `api.github.com/repos/yvs1n/rustmyspotify/releases/latest`, downloads the OS-specific binary atomically, verifies the payload, and swaps the binary cleanly on exit.
+
+## Installation & Build
+
+- **Prebuilt Releases:** Download the binary or archive for Windows, macOS, or Linux from https://github.com/yvs1n/rustmyspotify/releases/latest
+- **From Source:** Requires Rust 2024 toolchain (`cargo build --release --locked`). On Linux, install GTK3 + WebKitGTK 4.1 development libraries.
