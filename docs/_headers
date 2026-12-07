@@ -7,6 +7,12 @@
 /assets/*
   Cache-Control: public, max-age=300, must-revalidate
 
+/styles.css
+  Cache-Control: public, max-age=300, must-revalidate
+
+/app.js
+  Cache-Control: public, max-age=300, must-revalidate
+
 /og-preview.png
   Cache-Control: public, max-age=300, must-revalidate
 

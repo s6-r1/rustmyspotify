@@ -12,7 +12,7 @@ Zero Electron bloat. Fail-safe Brave ad blocking. 12-column Fusion UI. Windows T
 </p>
 
 <p>
-<a href="https://rustmyspotify.pages.dev/"><strong>Live Website &amp; Interactive Window Preview →</strong></a>
+<a href="https://rustmyspotify.yassinr.me/"><strong>Live Website &amp; Interactive Window Preview →</strong></a>
 </p>
 
 <img src="docs/assets/app-showcase.png" alt="RustMySpotify Fusion UI Home view running inside a native borderless window" width="900" />
