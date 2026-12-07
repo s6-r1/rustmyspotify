@@ -51,6 +51,7 @@ fn main() {
     let Some(_single_instance) = platform::acquire_single_instance() else {
         return;
     };
+    platform::set_app_user_model_id();
 
     let enable_devtools = std::env::args().any(|arg| arg == "--devtools");
 
@@ -86,7 +87,7 @@ fn main() {
     let win_icon = icon::window_icon();
 
     let mut window_builder = WindowBuilder::new()
-        .with_title("Spotify")
+        .with_title("RustMySpotify")
         .with_decorations(false)
         .with_inner_size(PhysicalSize::new(geometry.width, geometry.height))
         .with_min_inner_size(LogicalSize::new(640.0, 480.0))
@@ -302,7 +303,7 @@ fn main() {
     let tray_icon = icon::tray_icon().and_then(|ic| {
         TrayIconBuilder::new()
             .with_menu(Box::new(tray_menu))
-            .with_tooltip("Spotify")
+            .with_tooltip("RustMySpotify")
             .with_icon(ic)
             .build()
             .ok()
@@ -371,11 +372,13 @@ fn main() {
             Event::UserEvent(user_event) => match user_event {
                 UserEvent::TitleChanged(raw_title) => {
                     let clean = raw_title.trim();
+                    let clean_lower = clean.to_ascii_lowercase();
                     let display_title = if clean.is_empty()
-                        || clean.eq_ignore_ascii_case("Spotify – Web Player: Music for everyone")
-                        || clean.eq_ignore_ascii_case("Spotify - Web Player: Music for everyone")
+                        || clean_lower == "spotify"
+                        || clean_lower.starts_with("spotify – web player")
+                        || clean_lower.starts_with("spotify - web player")
                     {
-                        "Spotify"
+                        "RustMySpotify"
                     } else {
                         clean
                     };

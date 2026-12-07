@@ -39,8 +39,9 @@ mod imp {
     use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcessId};
     use windows::Win32::UI::Shell::{
         FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog,
-        IShellItem, ITaskbarList3, SHCreateItemFromParsingName, SIGDN_FILESYSPATH, ShellExecuteW,
-        THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_ENABLED, THBN_CLICKED, THUMBBUTTON, TaskbarList,
+        IShellItem, ITaskbarList3, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
+        SetCurrentProcessExplicitAppUserModelID, ShellExecuteW, THB_FLAGS, THB_ICON, THB_TOOLTIP,
+        THBF_ENABLED, THBN_CLICKED, THUMBBUTTON, TaskbarList,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallWindowProcW, CreateIcon, DestroyIcon, EnumWindows, GWLP_WNDPROC, GetPropW, HICON,
@@ -123,6 +124,13 @@ mod imp {
                 return None;
             }
             Some(SingleInstanceGuard { handle })
+        }
+    }
+
+    pub fn set_app_user_model_id() {
+        let app_id = to_wide("RustMySpotify.Desktop");
+        unsafe {
+            let _ = SetCurrentProcessExplicitAppUserModelID(PCWSTR(app_id.as_ptr()));
         }
     }
 
@@ -701,6 +709,8 @@ use std::path::Path;
         Some(SingleInstanceGuard)
     }
 
+    pub fn set_app_user_model_id() {}
+
     pub fn tag_main_window(_hwnd_raw: isize) {}
     pub fn apply_dark_titlebar(_hwnd_raw: isize) {}
     pub fn install_taskbar_hook<F>(_hwnd_raw: isize, _on_command: F)
@@ -919,7 +929,8 @@ pub fn sanitize_spotify_media_url(raw: &str) -> Option<String> {
 pub use imp::{
     TaskbarMediaBar, acquire_single_instance, apply_app_volume, apply_dark_titlebar,
     capture_window_screenshot_to_clipboard, install_taskbar_hook, launch_spotdl_in_cmd,
-    open_external_url, open_path_in_default_app, pick_download_folder, tag_main_window,
+    open_external_url, open_path_in_default_app, pick_download_folder, set_app_user_model_id,
+    tag_main_window,
 };
 
 #[cfg(test)]

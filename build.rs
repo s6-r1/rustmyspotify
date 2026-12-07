@@ -11,6 +11,7 @@ mod icon_math {
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src/icon_math.rs");
+    println!("cargo:rerun-if-changed=Cargo.toml");
 
     let target = env::var("TARGET").unwrap_or_default();
     if target == "x86_64-pc-windows-gnullvm" {
@@ -30,7 +31,7 @@ fn embed_windows_icon_resource() {
         return;
     };
     let res_path = out_dir.join("app.res");
-    let res_bytes = build_icon_res_file(&[16, 24, 32, 48, 64, 128]);
+    let res_bytes = build_icon_res_file(&[16, 24, 32, 48, 64, 128, 256]);
     if fs::write(&res_path, res_bytes).is_ok() {
         println!("cargo:rustc-link-arg={}", res_path.display());
     }
@@ -65,7 +66,112 @@ fn build_icon_res_file(sizes: &[u32]) -> Vec<u8> {
 
     // RT_GROUP_ICON = 14, ID = 1
     append_res_record(&mut out, 14, 1, 0x1030, 0x0409, &group_payload);
+
+    // RT_VERSION = 16, ID = 1 (sets proper "RustMySpotify" display name in Windows Taskbar & Properties)
+    let version_payload = build_version_info_payload();
+    append_res_record(&mut out, 16, 1, 0x0030, 0x0409, &version_payload);
     out
+}
+
+fn build_version_info_payload() -> Vec<u8> {
+    let ver = env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.2.5".to_string());
+    let mut nums = ver
+        .split('.')
+        .filter_map(|p| p.parse::<u16>().ok())
+        .collect::<Vec<_>>();
+    while nums.len() < 4 {
+        nums.push(0);
+    }
+    let ver_ms = ((nums[0] as u32) << 16) | (nums[1] as u32);
+    let ver_ls = ((nums[2] as u32) << 16) | (nums[3] as u32);
+    let file_ver = format!("{}.{}.{}.{}", nums[0], nums[1], nums[2], nums[3]);
+
+    // VS_FIXEDFILEINFO (52 bytes)
+    let mut fixed = Vec::with_capacity(52);
+    fixed.extend_from_slice(&0xFEEF_04BDu32.to_le_bytes()); // dwSignature
+    fixed.extend_from_slice(&0x0001_0000u32.to_le_bytes()); // dwStrucVersion
+    fixed.extend_from_slice(&ver_ms.to_le_bytes()); // dwFileVersionMS
+    fixed.extend_from_slice(&ver_ls.to_le_bytes()); // dwFileVersionLS
+    fixed.extend_from_slice(&ver_ms.to_le_bytes()); // dwProductVersionMS
+    fixed.extend_from_slice(&ver_ls.to_le_bytes()); // dwProductVersionLS
+    fixed.extend_from_slice(&0x0000_003Fu32.to_le_bytes()); // dwFileFlagsMask
+    fixed.extend_from_slice(&0u32.to_le_bytes()); // dwFileFlags
+    fixed.extend_from_slice(&0x0004_0004u32.to_le_bytes()); // dwFileOS (VOS_NT_WINDOWS32)
+    fixed.extend_from_slice(&0x0000_0001u32.to_le_bytes()); // dwFileType (VFT_APP)
+    fixed.extend_from_slice(&0u32.to_le_bytes()); // dwFileSubtype
+    fixed.extend_from_slice(&0u32.to_le_bytes()); // dwFileDateMS
+    fixed.extend_from_slice(&0u32.to_le_bytes()); // dwFileDateLS
+
+    let pairs = [
+        ("CompanyName", "RustMySpotify"),
+        ("FileDescription", "RustMySpotify"),
+        ("FileVersion", file_ver.as_str()),
+        ("InternalName", "RustMySpotify"),
+        ("OriginalFilename", "RustMySpotify.exe"),
+        ("ProductName", "RustMySpotify"),
+        ("ProductVersion", ver.as_str()),
+    ];
+
+    let mut string_children = Vec::new();
+    for (k, v) in pairs {
+        pad4(&mut string_children);
+        let value_wchars: Vec<u16> = v.encode_utf16().chain(std::iter::once(0)).collect();
+        let mut value_bytes = Vec::with_capacity(value_wchars.len() * 2);
+        for w in &value_wchars {
+            value_bytes.extend_from_slice(&w.to_le_bytes());
+        }
+        let node = build_ver_node(k, 1, value_wchars.len() as u16, &value_bytes, &[]);
+        string_children.extend_from_slice(&node);
+    }
+
+    let string_table = build_ver_node("040904B0", 1, 0, &[], &string_children);
+    let string_file_info = build_ver_node("StringFileInfo", 1, 0, &[], &string_table);
+
+    let translation: [u8; 4] = [0x09, 0x04, 0xB0, 0x04]; // 0x0409 (US English), 0x04B0 (Unicode 1200)
+    let var_node = build_ver_node("Translation", 0, 4, &translation, &[]);
+    let var_file_info = build_ver_node("VarFileInfo", 1, 0, &[], &var_node);
+
+    let mut root_children = Vec::new();
+    root_children.extend_from_slice(&string_file_info);
+    pad4(&mut root_children);
+    root_children.extend_from_slice(&var_file_info);
+
+    build_ver_node("VS_VERSION_INFO", 0, fixed.len() as u16, &fixed, &root_children)
+}
+
+fn build_ver_node(
+    key: &str,
+    w_type: u16,
+    w_value_len: u16,
+    value_bytes: &[u8],
+    children_bytes: &[u8],
+) -> Vec<u8> {
+    let mut buf = Vec::new();
+    buf.extend_from_slice(&0u16.to_le_bytes()); // wLength placeholder
+    buf.extend_from_slice(&w_value_len.to_le_bytes());
+    buf.extend_from_slice(&w_type.to_le_bytes());
+    for w in key.encode_utf16().chain(std::iter::once(0)) {
+        buf.extend_from_slice(&w.to_le_bytes());
+    }
+    pad4(&mut buf);
+    if !value_bytes.is_empty() {
+        buf.extend_from_slice(value_bytes);
+        if !children_bytes.is_empty() {
+            pad4(&mut buf);
+        }
+    }
+    if !children_bytes.is_empty() {
+        buf.extend_from_slice(children_bytes);
+    }
+    let total = buf.len() as u16;
+    buf[0..2].copy_from_slice(&total.to_le_bytes());
+    buf
+}
+
+fn pad4(buf: &mut Vec<u8>) {
+    while buf.len() % 4 != 0 {
+        buf.push(0);
+    }
 }
 
 fn encode_rt_icon_dib(size: u32) -> Vec<u8> {

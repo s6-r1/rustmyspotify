@@ -1327,18 +1327,23 @@ pub const INIT_SCRIPT: &str = r##"
                 <div class="drag-zone" id="drag-zone">
                     <svg class="brand-icon" viewBox="0 0 24 24">
                         <defs>
-                            <radialGradient id="rms-rust-grad" cx="35%" cy="30%" r="75%">
-                                <stop offset="0%" stop-color="#24e066"/>
-                                <stop offset="56%" stop-color="#17b850"/>
-                                <stop offset="82%" stop-color="#b7410e"/>
-                                <stop offset="100%" stop-color="#5a1e08"/>
+                            <radialGradient id="rms-rust-grad" cx="34%" cy="28%" r="76%">
+                                <stop offset="0%" stop-color="#2c2624"/>
+                                <stop offset="56%" stop-color="#1b1817"/>
+                                <stop offset="86%" stop-color="#6e3e22"/>
+                                <stop offset="100%" stop-color="#3a2013"/>
                             </radialGradient>
+                            <linearGradient id="rms-rim-grad" x1="15%" y1="12%" x2="85%" y2="88%">
+                                <stop offset="0%" stop-color="#d18752" stop-opacity="0.82"/>
+                                <stop offset="55%" stop-color="#a96136" stop-opacity="0.38"/>
+                                <stop offset="100%" stop-color="#6e3e22" stop-opacity="0.88"/>
+                            </linearGradient>
                         </defs>
-                        <circle cx="12" cy="12" r="11" fill="url(#rms-rust-grad)"/>
-                        <path d="M2.5 9.2c1.9-2.8 4.6-4.2 7.1-3.1-2.1 1.4-3.7 3.8-4.7 6.8-.9-.8-1.9-2.1-2.4-3.7z" fill="#b7410e" opacity="0.78"/>
-                        <path d="M16.2 18.8c2.2-1.4 3.9-3.7 4.4-6.1-1.8 1.9-3.8 2.9-6.6 3.5.7 1.1 1.3 1.9 2.2 2.6z" fill="#de722b" opacity="0.65"/>
+                        <circle cx="12" cy="12" r="10.8" fill="url(#rms-rust-grad)" stroke="url(#rms-rim-grad)" stroke-width="0.9"/>
+                        <path d="M2.6 9.3c1.8-2.7 4.4-4 6.9-3-2 1.3-3.5 3.6-4.5 6.5-.9-.8-1.9-2-2.4-3.5z" fill="#a96136" opacity="0.48"/>
+                        <path d="M16.1 18.6c2.1-1.3 3.7-3.5 4.2-5.8-1.7 1.8-3.6 2.7-6.3 3.3.7 1 1.3 1.8 2.1 2.5z" fill="#d18752" opacity="0.42"/>
                         <path d="M6.8 9.2c3.5-1.1 7.6-.8 10.6.9M7.6 12.6c2.9-.8 6.2-.6 8.7.8M8.4 15.8c2.3-.6 4.9-.4 6.9.6"
-                              stroke="#140d0b" stroke-width="1.85" stroke-linecap="round" fill="none"/>
+                              stroke="#ece0d6" stroke-width="1.85" stroke-linecap="round" fill="none"/>
                     </svg>
                     <span class="app-title" id="app-title">Spotify</span>
                     <span class="toast" id="toast"></span>
@@ -2152,18 +2157,23 @@ pub const INIT_SCRIPT: &str = r##"
                     <div class="side-drag" id="f-side-drag">
                         <svg class="side-logo" viewBox="0 0 24 24">
                             <defs>
-                                <radialGradient id="rms-side-rust" cx="35%" cy="30%" r="75%">
-                                    <stop offset="0%" stop-color="#24e066"/>
-                                    <stop offset="56%" stop-color="#17b850"/>
-                                    <stop offset="82%" stop-color="#b7410e"/>
-                                    <stop offset="100%" stop-color="#5a1e08"/>
+                                <radialGradient id="rms-side-rust" cx="34%" cy="28%" r="76%">
+                                    <stop offset="0%" stop-color="#2c2624"/>
+                                    <stop offset="56%" stop-color="#1b1817"/>
+                                    <stop offset="86%" stop-color="#6e3e22"/>
+                                    <stop offset="100%" stop-color="#3a2013"/>
                                 </radialGradient>
+                                <linearGradient id="rms-side-rim" x1="15%" y1="12%" x2="85%" y2="88%">
+                                    <stop offset="0%" stop-color="#d18752" stop-opacity="0.82"/>
+                                    <stop offset="55%" stop-color="#a96136" stop-opacity="0.38"/>
+                                    <stop offset="100%" stop-color="#6e3e22" stop-opacity="0.88"/>
+                                </linearGradient>
                             </defs>
-                            <circle cx="12" cy="12" r="11" fill="url(#rms-side-rust)"/>
-                            <path d="M2.5 9.2c1.9-2.8 4.6-4.2 7.1-3.1-2.1 1.4-3.7 3.8-4.7 6.8-.9-.8-1.9-2.1-2.4-3.7z" fill="#b7410e" opacity="0.78"/>
-                            <path d="M16.2 18.8c2.2-1.4 3.9-3.7 4.4-6.1-1.8 1.9-3.8 2.9-6.6 3.5.7 1.1 1.3 1.9 2.2 2.6z" fill="#de722b" opacity="0.65"/>
+                            <circle cx="12" cy="12" r="10.8" fill="url(#rms-side-rust)" stroke="url(#rms-side-rim)" stroke-width="0.9"/>
+                            <path d="M2.6 9.3c1.8-2.7 4.4-4 6.9-3-2 1.3-3.5 3.6-4.5 6.5-.9-.8-1.9-2-2.4-3.5z" fill="#a96136" opacity="0.48"/>
+                            <path d="M16.1 18.6c2.1-1.3 3.7-3.5 4.2-5.8-1.7 1.8-3.6 2.7-6.3 3.3.7 1 1.3 1.8 2.1 2.5z" fill="#d18752" opacity="0.42"/>
                             <path d="M6.8 9.2c3.5-1.1 7.6-.8 10.6.9M7.6 12.6c2.9-.8 6.2-.6 8.7.8M8.4 15.8c2.3-.6 4.9-.4 6.9.6"
-                                  stroke="#140d0b" stroke-width="1.85" stroke-linecap="round" fill="none"/>
+                                  stroke="#ece0d6" stroke-width="1.85" stroke-linecap="round" fill="none"/>
                         </svg>
                         <span class="side-brand">RustMySpotify</span>
                     </div>

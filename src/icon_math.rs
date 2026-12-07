@@ -1,8 +1,8 @@
-/// Shared supersampled RGBA "Rusted Spotify" icon generator used by both `build.rs`
+/// Shared supersampled RGBA "RustMySpotify" icon generator used by both `build.rs`
 /// (PE `.res` resource embedding) and `src/icon.rs` (runtime window & system tray icons).
 ///
-/// Combines Spotify's iconic green circle + three curved soundwaves with organic
-/// oxidized iron/copper-rust patina creeping across the badge.
+/// Pairs a brushed obsidian-iron medallion with subtle oxidized copper/bronze patina
+/// and crisp warm-ivory Spotify soundwaves (high-contrast at 16px..256px, zero red+green clash).
 pub fn generate_app_icon_rgba(size: u32) -> Vec<u8> {
     let mut rgba = vec![0u8; (size * size * 4) as usize];
     let subsamples = 4u32;
@@ -26,11 +26,11 @@ pub fn generate_app_icon_rgba(size: u32) -> Vec<u8> {
                     if dist <= 0.92 {
                         a_acc += 1.0;
                         if is_in_sound_wave(x, y) {
-                            // Deep iron-charcoal wave cutout with subtle oxide warmth
-                            let pit = fbm(x * 7.5 + 3.1, y * 7.5 - 1.4);
-                            r_acc += 14.0 + pit * 18.0;
-                            g_acc += 10.0 + pit * 7.0;
-                            b_acc += 8.0;
+                            // Crisp warm champagne-ivory waves with subtle brushed metal micro-grain
+                            let grain = fbm(x * 8.0 + 2.1, y * 8.0 - 1.7);
+                            r_acc += 236.0 + grain * 14.0;
+                            g_acc += 220.0 + grain * 12.0;
+                            b_acc += 206.0 + grain * 10.0;
                         } else {
                             let (r, g, b) = sample_rusted_spotify_surface(x, y, dist);
                             r_acc += r;
@@ -56,37 +56,39 @@ pub fn generate_app_icon_rgba(size: u32) -> Vec<u8> {
 }
 
 fn sample_rusted_spotify_surface(x: f32, y: f32, dist: f32) -> (f32, f32, f32) {
-    // Base Spotify green gradient (#24E066 -> #17B850)
+    // Deep brushed obsidian-graphite base (#2A2523 -> #161414)
     let t = ((y + 0.92) / 1.84).clamp(0.0, 1.0);
-    let base_r = 36.0 * (1.0 - t) + 22.0 * t;
-    let base_g = 224.0 * (1.0 - t) + 184.0 * t;
-    let base_b = 102.0 * (1.0 - t) + 80.0 * t;
+    let base_r = 44.0 * (1.0 - t) + 22.0 * t;
+    let base_g = 38.0 * (1.0 - t) + 20.0 * t;
+    let base_b = 36.0 * (1.0 - t) + 20.0 * t;
 
-    // Organic rust mask: stronger around outer edge and upper-left / lower-right oxidation blooms
-    let edge_bias = ((dist - 0.34) / 0.58).clamp(0.0, 1.0);
-    let bloom1 = (-((x + 0.56).powi(2) + (y + 0.42).powi(2)) * 4.2).exp();
-    let bloom2 = (-((x - 0.54).powi(2) + (y - 0.52).powi(2)) * 4.6).exp();
+    // Warm oxidized copper-bronze patina along outer bezel & brushed diagonal sweep
+    let edge_bias = ((dist - 0.50) / 0.42).clamp(0.0, 1.0);
+    let rim_ring = ((dist - 0.82) / 0.10).clamp(0.0, 1.0);
+    let bloom1 = (-((x + 0.52).powi(2) + (y + 0.46).powi(2)) * 3.6).exp();
+    let bloom2 = (-((x - 0.56).powi(2) + (y - 0.50).powi(2)) * 4.2).exp();
     let noise_macro = fbm(x * 3.4 + 1.7, y * 3.4 + 5.2);
     let noise_micro = fbm(x * 11.0 - 2.3, y * 11.0 + 0.9);
 
-    let rust_field = edge_bias * 0.55 + bloom1 * 0.48 + bloom2 * 0.46 + noise_macro * 0.52 + noise_micro * 0.22;
-    let rust_blend = ((rust_field - 0.72) * 3.8).clamp(0.0, 1.0);
+    let copper_field =
+        edge_bias * 0.58 + bloom1 * 0.52 + bloom2 * 0.44 + noise_macro * 0.42 + noise_micro * 0.16;
+    let copper_blend = ((copper_field - 0.62) * 3.2).clamp(0.0, 1.0).max(rim_ring * 0.72);
 
-    // Rich oxidized iron / copper-rust palette (#5A1E08 -> #B7410E -> #DE722B)
+    // Warm satin bronze / amber-copper palette (#6E3E22 -> #A96136 -> #D18752)
     let ox = (noise_macro * 0.65 + noise_micro * 0.35).clamp(0.0, 1.0);
-    let (rust_r, rust_g, rust_b) = if ox < 0.42 {
-        let k = ox / 0.42;
-        (90.0 + k * 93.0, 30.0 + k * 35.0, 8.0 + k * 6.0)
+    let (rust_r, rust_g, rust_b) = if ox < 0.45 {
+        let k = ox / 0.45;
+        (110.0 + k * 59.0, 62.0 + k * 35.0, 34.0 + k * 20.0)
     } else {
-        let k = (ox - 0.42) / 0.58;
-        (183.0 + k * 42.0, 65.0 + k * 52.0, 14.0 + k * 32.0)
+        let k = (ox - 0.45) / 0.55;
+        (169.0 + k * 40.0, 97.0 + k * 38.0, 54.0 + k * 28.0)
     };
 
-    // Subtle dark oxidation seam right where rust meets green
-    let seam = (1.0 - ((rust_blend - 0.42).abs() * 5.0).clamp(0.0, 1.0)) * 0.32;
-    let r = (base_r * (1.0 - rust_blend) + rust_r * rust_blend) * (1.0 - seam);
-    let g = (base_g * (1.0 - rust_blend) + rust_g * rust_blend) * (1.0 - seam);
-    let b = (base_b * (1.0 - rust_blend) + rust_b * rust_blend) * (1.0 - seam);
+    // Subtle specular top-left rim catchlight for crisp edge definition on dark taskbars
+    let spec = ((-((x + 0.42).powi(2) + (y + 0.48).powi(2)) * 3.2).exp()) * rim_ring * 24.0;
+    let r = base_r * (1.0 - copper_blend) + rust_r * copper_blend + spec;
+    let g = base_g * (1.0 - copper_blend) + rust_g * copper_blend + spec * 0.85;
+    let b = base_b * (1.0 - copper_blend) + rust_b * copper_blend + spec * 0.70;
     (r, g, b)
 }
 
