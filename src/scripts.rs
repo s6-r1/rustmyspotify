@@ -418,30 +418,107 @@ pub const INIT_SCRIPT: &str = r##"
         html[data-rms-ui="fusion"] #main-view header[data-testid="topbar"]:has([data-testid="play-button"]) {
             display: none !important;
         }
-        /* Clean Entity Hero without clipping cover art */
+        /* Compact Designer Entity Hero: Cover (Left) + Title/Meta (Top Right) + Action Buttons (Bottom Right without clipping cover art) */
         html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) [data-testid="entity-header"] {
             position: relative !important;
             z-index: 1 !important;
             min-height: 196px !important;
             height: auto !important;
-            padding: 16px 24px !important;
-            align-items: flex-end !important;
+            padding: 12px 24px !important;
+            align-items: flex-start !important;
+        }
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) [data-testid="entity-header"] > div:last-child {
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            align-items: flex-start !important;
+            gap: 20px !important;
+            width: 100% !important;
+            min-height: 172px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]) [data-testid="entity-header"] > div:last-child > div:first-child:empty {
+            display: none !important;
+        }
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]) [data-testid="entity-header"] > div:last-child > div:has([data-testid="playlist-image"], [data-testid="entity-image"], img):not(:has([data-testid="entityTitle"])),
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]) [data-testid="entity-header"] > div:last-child > button:has(img),
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]) [data-testid="entity-header"] [data-testid="playlist-image"],
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]) [data-testid="entity-header"] [data-testid="entity-image"],
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]) [data-testid="entity-header"] > div:last-child > button:has(img) img {
+            width: 172px !important;
+            height: 172px !important;
+            min-width: 172px !important;
+            min-height: 172px !important;
+            max-height: 172px !important;
+            flex-shrink: 0 !important;
+            margin: 0 !important;
+            align-self: flex-start !important;
+        }
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]) [data-testid="entity-header"] > div:last-child > div:last-child {
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: flex-start !important;
+            align-self: flex-start !important;
+            margin-top: 0 !important;
+            padding-top: 2px !important;
+            padding-bottom: 52px !important;
+            min-width: 0 !important;
+            flex: 1 1 0% !important;
+        }
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]) [data-testid="entity-header"] > div:last-child > div:last-child > * {
+            margin-top: 0 !important;
         }
         html[data-rms-ui="fusion"] #main-view [data-testid="entity-header"] h1 {
             font-size: clamp(1.3rem, 2.3vw, 2.05rem) !important;
             line-height: 1.08 !important;
             margin-block: 3px 5px !important;
         }
-        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) div:has(> [data-testid="action-bar-row"]) {
-            padding: 10px 24px 8px !important;
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) div:has([data-testid="action-bar-row"]) {
+            position: relative !important;
+            z-index: 6 !important;
+            overflow: visible !important;
+        }
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) > div:has([data-testid="action-bar-row"]),
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) div:has(> [data-testid="action-bar-row"]),
+        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) div:has(> div > [data-testid="action-bar-row"]) {
+            position: relative !important;
+            z-index: 6 !important;
+            overflow: visible !important;
+            min-height: 0 !important;
+            height: auto !important;
+            padding-top: 0 !important;
+            padding-bottom: 4px !important;
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
             background: transparent !important;
             background-image: none !important;
         }
-        html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) [data-testid="action-bar-row"] {
-            margin: 0 !important;
-            padding: 0 !important;
-            align-items: center !important;
-            gap: 10px !important;
+        @media (min-width: 720px) {
+            html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) [data-testid="action-bar-row"] {
+                position: relative !important;
+                z-index: 8 !important;
+                margin: -56px 0 12px 192px !important;
+                width: calc(100% - 192px) !important;
+                min-height: 44px !important;
+                padding: 0 !important;
+                align-items: center !important;
+                gap: 10px !important;
+            }
+            html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) [data-testid="action-bar-row"] [data-testid="play-button"] {
+                transform: scale(0.76) !important;
+                transform-origin: left center !important;
+                margin-right: -8px !important;
+            }
+        }
+        @media (max-width: 719px) {
+            html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]) [data-testid="entity-header"] > div:last-child > div:last-child {
+                padding-bottom: 0 !important;
+            }
+            html[data-rms-ui="fusion"] #main-view section:not([data-testid="artist-page"]):has([data-testid="entity-header"]) [data-testid="action-bar-row"] {
+                margin: 0 !important;
+                padding: 6px 0 8px !important;
+            }
         }
         /* Artist page: keep hero portrait/backdrop clean monochrome fade & compact spacing */
         html[data-rms-ui="fusion"] [data-testid="artist-page"] [data-testid="entity-header"] {
@@ -575,6 +652,7 @@ pub const INIT_SCRIPT: &str = r##"
         accountTier: 'unknown',
         redesign: true,
         platformOs: detectNavigatorOs(),
+        appVersion: '',
         searchMode: location.pathname.startsWith('/search'),
         lastPathname: location.pathname
     };
@@ -909,6 +987,13 @@ pub const INIT_SCRIPT: &str = r##"
                     display: none;
                 }
                 .titlebar[data-fusion="1"] .tools {
+                    margin-right: 10px;
+                    gap: 8px;
+                    padding: 0;
+                    background: transparent;
+                    box-shadow: none;
+                }
+                .titlebar[data-os="macos"][data-fusion="1"] .tools {
                     display: none;
                 }
                 @media (max-width: 640px) {
@@ -1601,6 +1686,7 @@ pub const INIT_SCRIPT: &str = r##"
             if (typeof next.accountTier === 'string' && next.accountTier) state.accountTier = next.accountTier;
             if (typeof next.redesign === 'boolean') state.redesign = next.redesign;
             if (typeof next.platformOs === 'string' && next.platformOs) state.platformOs = next.platformOs;
+            if (typeof next.appVersion === 'string' && next.appVersion) state.appVersion = next.appVersion;
             if (typeof next.toast === 'string' && next.toast) showToast(next.toast);
             applyUiMode();
             if (!state.nativeMixer && !inAdBreak) {
@@ -1713,6 +1799,58 @@ pub const INIT_SCRIPT: &str = r##"
                         display: flex;
                         flex-direction: column;
                         gap: 8px;
+                        flex-shrink: 0;
+                    }
+                    .side-actions {
+                        display: flex;
+                        gap: 8px;
+                        max-height: 0;
+                        opacity: 0;
+                        overflow: hidden;
+                        margin-bottom: 0;
+                        pointer-events: none;
+                        transform: translateY(4px);
+                        transition: max-height 180ms ease, opacity 160ms ease, margin-bottom 180ms ease, transform 180ms ease;
+                    }
+                    .side-bottom:hover .side-actions,
+                    .side-bottom:focus-within .side-actions {
+                        max-height: 30px;
+                        opacity: 1;
+                        margin-bottom: 2px;
+                        pointer-events: auto;
+                        transform: translateY(0);
+                    }
+                    .sidebar[data-os="macos"] .side-actions,
+                    .sidebar:not([data-os="macos"]) .side-settings-btn {
+                        display: none;
+                    }
+                    .side-mini-btn {
+                        flex: 1;
+                        height: 26px;
+                        padding: 0 8px;
+                        border-radius: 8px;
+                        background: rgb(255 255 255 / 0.045);
+                        border: 1px solid rgb(255 255 255 / 0.08);
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: var(--f-dim);
+                        display: inline-flex;
+                        align-items: center;
+                        justify-content: center;
+                        gap: 5px;
+                    }
+                    .side-mini-btn:hover {
+                        background: rgb(255 255 255 / 0.09);
+                        color: var(--f-ink);
+                    }
+                    .side-mini-btn svg {
+                        width: 12px;
+                        height: 12px;
+                        stroke: currentColor;
+                        fill: none;
+                        stroke-width: 1.9;
+                        stroke-linecap: round;
+                        stroke-linejoin: round;
                         flex-shrink: 0;
                     }
                     .side-settings-btn {
@@ -2438,7 +2576,18 @@ pub const INIT_SCRIPT: &str = r##"
                                 <button class="set-btn" id="f-bug-btn" title="Report a Bug with Optional Screenshot"><span>Report Bug</span></button>
                                 <button class="set-btn" id="f-fb-btn" title="Send Feature Request or Feedback"><span>Feedback</span></button>
                             </div>
-                            <div class="set-sub">RustMySpotify • v0.2.7</div>
+                            <div class="set-sub" id="f-set-ver-lbl">RustMySpotify</div>
+                        </div>
+
+                        <div class="side-actions">
+                            <button class="side-mini-btn" id="f-hover-bug-btn" title="Report a Bug with Optional Screenshot">
+                                <svg viewBox="0 0 24 24"><path d="m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
+                                <span>Bug</span>
+                            </button>
+                            <button class="side-mini-btn" id="f-hover-fb-btn" title="Send Feature Request or Feedback">
+                                <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                <span>Feedback</span>
+                            </button>
                         </div>
 
                         <button class="side-settings-btn" id="f-settings-btn" title="Settings &amp; Controls">
@@ -2477,9 +2626,10 @@ pub const INIT_SCRIPT: &str = r##"
                         </div>
                         <button class="np-close" id="f-sheet-close" aria-label="Close">✕</button>
                     </div>
-                    <div class="np-actions" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+                    <div class="np-actions">
                         <button class="np-action-btn primary" id="f-sheet-queue">Queue / Up Next</button>
                         <button class="np-action-btn" id="f-sheet-lyrics">Synced Lyrics</button>
+                        <button class="np-action-btn" id="f-sheet-npv">Now Playing View</button>
                     </div>
                 </div>
 
@@ -2519,6 +2669,9 @@ pub const INIT_SCRIPT: &str = r##"
                     </div>
 
                     <div class="p-right">
+                        <button class="p-btn hide-mini" id="f-lyr-btn" title="Synced Lyrics">
+                            <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                        </button>
                         <button class="p-btn hide-mini" id="f-que-btn" title="Toggle Queue">
                             <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
                         </button>
@@ -2563,6 +2716,9 @@ pub const INIT_SCRIPT: &str = r##"
             const setSpotdlLbl = fShadow.getElementById('f-set-spotdl-lbl');
             const bugBtn = fShadow.getElementById('f-bug-btn');
             const fbBtn = fShadow.getElementById('f-fb-btn');
+            const hoverBugBtn = fShadow.getElementById('f-hover-bug-btn');
+            const hoverFbBtn = fShadow.getElementById('f-hover-fb-btn');
+            const setVerLbl = fShadow.getElementById('f-set-ver-lbl');
             const userBtn = fShadow.getElementById('f-user-btn');
             const userAva = fShadow.getElementById('f-user-ava');
             const userName = fShadow.getElementById('f-user-name');
@@ -2577,6 +2733,7 @@ pub const INIT_SCRIPT: &str = r##"
             const sheetClose = fShadow.getElementById('f-sheet-close');
             const sheetQueue = fShadow.getElementById('f-sheet-queue');
             const sheetLyrics = fShadow.getElementById('f-sheet-lyrics');
+            const sheetNpv = fShadow.getElementById('f-sheet-npv');
             const shufBtn = fShadow.getElementById('f-shuf');
             const prevBtn = fShadow.getElementById('f-prev');
             const playBtn = fShadow.getElementById('f-play');
@@ -2590,6 +2747,7 @@ pub const INIT_SCRIPT: &str = r##"
             const lcdTime = fShadow.getElementById('f-lcd-time');
             const scrubBar = fShadow.getElementById('f-scrub');
             const scrubFill = fShadow.getElementById('f-fill');
+            const lyrBtn = fShadow.getElementById('f-lyr-btn');
             const queBtn = fShadow.getElementById('f-que-btn');
             const volMute = fShadow.getElementById('f-vol');
             const volIco = fShadow.getElementById('f-vol-ico');
@@ -2892,6 +3050,8 @@ pub const INIT_SCRIPT: &str = r##"
                 settingsBtn.classList.remove('open');
                 window.__rmsOpenReportModal?.('feature');
             });
+            hoverBugBtn?.addEventListener('click', () => window.__rmsOpenReportModal?.('bug'));
+            hoverFbBtn?.addEventListener('click', () => window.__rmsOpenReportModal?.('feature'));
             lcdBtn.addEventListener('click', (e) => {
                 if (e.target.closest('#f-scrub')) return;
                 npSheet.classList.toggle('open');
@@ -2926,6 +3086,11 @@ pub const INIT_SCRIPT: &str = r##"
                 npSheet.classList.remove('open');
                 toggleLyricsView();
             });
+            sheetNpv.addEventListener('click', () => {
+                npSheet.classList.remove('open');
+                triggerControl(['[data-testid="control-button-npv"]', 'button[aria-label*="Now Playing" i]']);
+            });
+            lyrBtn.addEventListener('click', toggleLyricsView);
             queBtn.addEventListener('click', toggleQueueView);
 
             const seekToRatio = (rawRatio) => {
@@ -3205,6 +3370,8 @@ pub const INIT_SCRIPT: &str = r##"
                         document.querySelector('#main-view + div:not([data-rms-empty-right="1"]) [data-testid="queue-page"], #main-view + div:not([data-rms-empty-right="1"]) [aria-label*="Queue" i]')
                     )
                 );
+                lyrBtn.style.display = lyrAvail ? '' : 'none';
+                lyrBtn.classList.toggle('on', lyrOn);
                 queBtn.style.display = queAvail ? '' : 'none';
                 queBtn.classList.toggle('on', queOn);
 
@@ -3257,6 +3424,9 @@ pub const INIT_SCRIPT: &str = r##"
                     : (state.accountTier === 'free' ? 'Free' : 'Detecting');
                 setLayoutLbl.textContent = state.redesign ? 'Fusion' : 'Classic';
                 setSpotdlLbl.textContent = state.spotdlEnabled ? 'Enabled' : 'Disabled';
+                if (setVerLbl) {
+                    setVerLbl.textContent = state.appVersion ? `RustMySpotify • v${state.appVersion}` : 'RustMySpotify';
+                }
                 if (!state.spotdlEnabled) setSpotdlCard.classList.remove('open');
                 setDlBadge.textContent = state.spotdlEnabled
                     ? (findDownloadableUrl() ? 'Ready' : 'spotdl')
@@ -3410,7 +3580,8 @@ pub const INIT_SCRIPT: &str = r##"
             submitBtn.addEventListener('click', () => {
                 const rawTitle = (titleIn.value || '').trim() || (kind === 'bug' ? 'Issue report' : 'Feature idea');
                 const rawDesc = (descIn.value || '').trim() || '_No additional notes entered._';
-                const envSummary = `${state.platformOs}, v0.2.4, layout=${state.redesign ? 'Fusion' : 'Classic'}, shield=${state.shield ? 'on' : 'off'}`;
+                const verLabel = state.appVersion ? `v${state.appVersion}` : 'dev';
+                const envSummary = `${state.platformOs}, ${verLabel}, layout=${state.redesign ? 'Fusion' : 'Classic'}, shield=${state.shield ? 'on' : 'off'}`;
                 const qs = new URLSearchParams();
                 if (kind === 'bug') {
                     qs.set('template', 'bug_report.yml');
@@ -3577,8 +3748,9 @@ pub fn build_sync_state_script(
     } else {
         "linux"
     };
+    let app_version = env!("CARGO_PKG_VERSION");
     format!(
-        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer},spotdlEnabled:{spotdl_enabled},spotdlAvailable:{spotdl_available},accountTier:\"{tier_escaped}\",redesign:{redesign_enabled},platformOs:\"{platform_os}\"}});"
+        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer},spotdlEnabled:{spotdl_enabled},spotdlAvailable:{spotdl_available},accountTier:\"{tier_escaped}\",redesign:{redesign_enabled},platformOs:\"{platform_os}\",appVersion:\"{app_version}\"}});"
     )
 }
 
@@ -3691,7 +3863,7 @@ pub fn is_google_recaptcha_url(url: &str) -> bool {
     if host_matches(host, "recaptcha.net") || host_matches(host, "recaptcha.google.com") {
         return true;
     }
-    if host_matches(host, "google.com") {
+    if host.eq_ignore_ascii_case("google.com") || host.eq_ignore_ascii_case("www.google.com") {
         if let Some((_, rest)) = trimmed.split_once("://")
             && let Some((_, path)) = rest.split_once('/')
         {
@@ -3730,7 +3902,6 @@ pub fn is_allowed_in_app_url(url: &str) -> bool {
         "accounts.youtube.com",
         "apis.google.com",
         "oauth2.googleapis.com",
-        "googleusercontent.com",
         "appleid.apple.com",
         "facebook.com",
         "challenges.cloudflare.com",
@@ -3756,7 +3927,6 @@ pub fn is_auth_popup_url(url: &str) -> bool {
         "accounts.spotify.com",
         "login.spotify.com",
         "accounts.google.com",
-        "accounts.youtube.com",
         "appleid.apple.com",
         "facebook.com",
     ];
@@ -3783,6 +3953,8 @@ mod tests {
     #[test]
     fn redirects_external_urls() {
         assert!(!is_allowed_in_app_url("https://www.wikipedia.org/"));
+        assert!(!is_allowed_in_app_url("https://lh3.googleusercontent.com/avatar"));
+        assert!(!is_google_recaptcha_url("https://evil.google.com/recaptcha/api2"));
         assert!(!is_allowed_in_app_url("http://open.spotify.com/"));
         assert!(!is_allowed_in_app_url("https://evil-spotify.com/"));
         assert!(!is_allowed_in_app_url("javascript:alert(1)"));
@@ -3802,6 +3974,7 @@ mod tests {
         let sync = build_sync_state_script(true, 12, 80, false, true, Some("0.2.0"), true, true, "premium", true);
         assert!(sync.starts_with("window.__rmsSync?.({shield:true,blocked:12,volume:80,muted:false,maximized:true,updateVersion:\"0.2.0\",nativeMixer:"));
         assert!(sync.contains("spotdlEnabled:true,spotdlAvailable:true,accountTier:\"premium\",redesign:true,platformOs:"));
+        assert!(sync.contains(&format!("appVersion:\"{}\"", env!("CARGO_PKG_VERSION"))));
         assert!(INIT_SCRIPT.contains("data-rms-ui=\"fusion\""));
         assert!(INIT_SCRIPT.contains("layout:toggle"));
     }

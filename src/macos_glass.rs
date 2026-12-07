@@ -105,6 +105,27 @@ unsafe fn sel(name: &core::ffi::CStr) -> *mut c_void {
     unsafe { sel_registerName(name.as_ptr()) }
 }
 
+unsafe fn responds_to(obj: *mut c_void, selector: *mut c_void) -> bool {
+    if obj.is_null() || selector.is_null() {
+        return false;
+    }
+    unsafe {
+        let f: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> bool =
+            std::mem::transmute(objc_msgSend as *const ());
+        f(obj, sel(c"respondsToSelector:"), selector)
+    }
+}
+
+unsafe fn release_obj(obj: *mut c_void) {
+    if !obj.is_null() {
+        unsafe {
+            let f: unsafe extern "C" fn(*mut c_void, *mut c_void) =
+                std::mem::transmute(objc_msgSend as *const ());
+            f(obj, sel(c"release"));
+        }
+    }
+}
+
 unsafe fn nsstring(s: &str) -> *mut c_void {
     let clean = CString::new(s.replace('\0', "")).unwrap_or_default();
     unsafe {
@@ -413,9 +434,16 @@ unsafe fn make_glass_view(frame: NSRect, corner_radius: f64) -> (*mut c_void, *m
                 frame,
             );
             // Style 0 = Regular Apple HIG Liquid Glass (tracks System Settings transparency live)
-            f_set_isize(glass, sel(c"setStyle:"), 0);
-            f_set_f64(glass, sel(c"setCornerRadius:"), corner_radius);
+            let style_sel = sel(c"setStyle:");
+            if responds_to(glass, style_sel) {
+                f_set_isize(glass, style_sel, 0);
+            }
+            let radius_sel = sel(c"setCornerRadius:");
+            if responds_to(glass, radius_sel) {
+                f_set_f64(glass, radius_sel, corner_radius);
+            }
             f_set_obj(glass, sel(c"setContentView:"), content_view);
+            release_obj(content_view);
             return (glass, content_view);
         }
 
@@ -437,6 +465,7 @@ unsafe fn make_glass_view(frame: NSRect, corner_radius: f64) -> (*mut c_void, *m
             f_set_bool(layer, sel(c"setMasksToBounds:"), true);
         }
         f_set_obj(vev, sel(c"addSubview:"), content_view);
+        release_obj(content_view);
         (vev, content_view)
     }
 }
@@ -682,6 +711,7 @@ impl MacOsNowPlayingBar {
                 system_color(c"tertiaryLabelColor"),
             );
             f_set_obj(art_box, sel(c"addSubview:"), art_image_view);
+            release_obj(art_image_view);
 
             // Hover-sensitive center stack containing Title, Artist, Time, and Native Liquid Glass Seeker
             let seek_hover_view = f_init_rect(
@@ -707,6 +737,7 @@ impl MacOsNowPlayingBar {
                 ptr::null_mut(),
             );
             f_set_obj(seek_hover_view, sel(c"addTrackingArea:"), tracking_area);
+            release_obj(tracking_area);
 
             let lbl_title = make_label(
                 "Not Playing",
@@ -752,7 +783,10 @@ impl MacOsNowPlayingBar {
                 sel(c"onSeek:"),
             );
             f_set_bool(seek_slider, sel(c"setContinuous:"), true);
-            f_set_obj(seek_slider, sel(c"setTrackFillColor:"), green);
+            let track_fill_sel = sel(c"setTrackFillColor:");
+            if responds_to(seek_slider, track_fill_sel) {
+                f_set_obj(seek_slider, track_fill_sel, green);
+            }
             // NSControlSizeMini = 2 when idle; expands to NSControlSizeRegular = 0 on hover!
             f_set_ulong(seek_slider, sel(c"setControlSize:"), 2);
 
@@ -790,6 +824,8 @@ impl MacOsNowPlayingBar {
             ] {
                 f_set_obj(pill_content, sel(c"addSubview:"), sub);
             }
+            release_obj(art_box);
+            release_obj(seek_hover_view);
 
             // Build Top-Left Liquid Glass Back / Forward Navigation Pill
             let (nav_glass, nav_content) =
@@ -872,7 +908,9 @@ impl MacOsNowPlayingBar {
             );
             f_set_bool(vol_slider, sel(c"setContinuous:"), true);
             f_set_ulong(vol_slider, sel(c"setControlSize:"), 0); // NSControlSizeRegular = 0
-            f_set_obj(vol_slider, sel(c"setTrackFillColor:"), green);
+            if responds_to(vol_slider, track_fill_sel) {
+                f_set_obj(vol_slider, track_fill_sel, green);
+            }
             f_set_frame(vol_slider, sel(c"setFrame:"), NSRect::new(32.0, 38.0, 170.0, 24.0));
 
             let f_btn_title: unsafe extern "C" fn(
@@ -906,6 +944,8 @@ impl MacOsNowPlayingBar {
             for sub in [lbl_vol_head, lbl_vol_pct, vol_min_ico, vol_slider, vol_max_ico, btn_vol_mute] {
                 f_set_obj(vol_content, sel(c"addSubview:"), sub);
             }
+            release_obj(vol_min_ico);
+            release_obj(vol_max_ico);
 
             // Build Centered Native AppKit Liquid Glass Settings Panel + Click-Outside Scrim Backdrop
             let settings_backdrop = f_init_rect(
@@ -1038,7 +1078,9 @@ impl MacOsNowPlayingBar {
             );
             f_set_bool(set_vol_slider, sel(c"setContinuous:"), true);
             f_set_ulong(set_vol_slider, sel(c"setControlSize:"), 0);
-            f_set_obj(set_vol_slider, sel(c"setTrackFillColor:"), green);
+            if responds_to(set_vol_slider, track_fill_sel) {
+                f_set_obj(set_vol_slider, track_fill_sel, green);
+            }
             f_set_frame(set_vol_slider, sel(c"setFrame:"), NSRect::new(40.0, 298.0, 298.0, 24.0));
 
             let set_btn_mute = make_pill_btn(
@@ -1113,8 +1155,9 @@ impl MacOsNowPlayingBar {
             }
             f_set_frame(btn_done, sel(c"setFrame:"), NSRect::new(364.0, 18.0, 72.0, 28.0));
 
+            let ver_text = format!("RustMySpotify • v{}", env!("CARGO_PKG_VERSION"));
             let lbl_ver = make_label(
-                "RustMySpotify • v0.2.7",
+                &ver_text,
                 11.0,
                 0.0,
                 system_color(c"tertiaryLabelColor"),
@@ -1152,6 +1195,9 @@ impl MacOsNowPlayingBar {
                 btn_done,
             ] {
                 f_set_obj(set_content, sel(c"addSubview:"), sub);
+            }
+            for owned in [group_box, sep_mid1, sep_r2, sep_r3, sep_mid2, sw_shield, sw_layout, sw_spotdl] {
+                release_obj(owned);
             }
 
             // NSWindowAbove = 1
@@ -1656,6 +1702,7 @@ impl MacOsNowPlayingBar {
                 let f_set_obj: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) =
                     std::mem::transmute(objc_msgSend as *const ());
                 f_set_obj(self.art_image_view, sel(c"setImage:"), img);
+                release_obj(img);
             }
         }
     }
@@ -1806,31 +1853,100 @@ impl MacOsNowPlayingBar {
     }
 }
 
+impl Drop for MacOsNowPlayingBar {
+    fn drop(&mut self) {
+        HANDLER_CTX.with(|cell| {
+            if cell.get() == self.ctx_ptr {
+                cell.set(ptr::null());
+            }
+        });
+        unsafe {
+            let f_void: unsafe extern "C" fn(*mut c_void, *mut c_void) =
+                std::mem::transmute(objc_msgSend as *const ());
+            for view in [
+                self.pill_glass,
+                self.nav_glass,
+                self.vol_glass,
+                self.settings_backdrop,
+                self.settings_glass,
+            ] {
+                if !view.is_null() {
+                    f_void(view, sel(c"removeFromSuperview"));
+                    release_obj(view);
+                }
+            }
+            release_obj(self._target);
+            if !self.ctx_ptr.is_null() {
+                drop(Box::from_raw(self.ctx_ptr));
+            }
+        }
+    }
+}
+
+pub fn is_allowed_artwork_url(url: &str) -> bool {
+    let trimmed = url.trim();
+    let Some(rest) = trimmed.strip_prefix("https://") else {
+        return false;
+    };
+    let host_port = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host_port
+        .rsplit_once('@')
+        .map(|(_, h)| h)
+        .unwrap_or(host_port)
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    host == "scdn.co"
+        || host.ends_with(".scdn.co")
+        || host == "spotifycdn.com"
+        || host.ends_with(".spotifycdn.com")
+}
+
 pub fn fetch_https_bytes(url: &str) -> Option<Vec<u8>> {
-    if !url.starts_with("https://") {
+    if !is_allowed_artwork_url(url) {
         return None;
     }
     unsafe {
-        let f_obj: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> *mut c_void =
+        let f_alloc: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void =
             std::mem::transmute(objc_msgSend as *const ());
-        let ns_url = f_obj(cls(c"NSURL"), sel(c"URLWithString:"), nsstring(url));
-        if ns_url.is_null() {
-            return None;
-        }
-        let ns_data = f_obj(cls(c"NSData"), sel(c"dataWithContentsOfURL:"), ns_url);
-        if ns_data.is_null() {
-            return None;
-        }
-        let f_len: unsafe extern "C" fn(*mut c_void, *mut c_void) -> usize =
+        let f_init: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void =
             std::mem::transmute(objc_msgSend as *const ());
-        let f_bytes: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const u8 =
+        let f_void: unsafe extern "C" fn(*mut c_void, *mut c_void) =
             std::mem::transmute(objc_msgSend as *const ());
-        let len = f_len(ns_data, sel(c"length"));
-        let ptr = f_bytes(ns_data, sel(c"bytes"));
-        if ptr.is_null() || len == 0 || len > 8 * 1024 * 1024 {
-            return None;
+
+        let pool = f_init(
+            f_alloc(cls(c"NSAutoreleasePool"), sel(c"alloc")),
+            sel(c"init"),
+        );
+
+        let result = (|| {
+            let f_obj: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> *mut c_void =
+                std::mem::transmute(objc_msgSend as *const ());
+            let ns_url = f_obj(cls(c"NSURL"), sel(c"URLWithString:"), nsstring(url));
+            if ns_url.is_null() {
+                return None;
+            }
+            let ns_data = f_obj(cls(c"NSData"), sel(c"dataWithContentsOfURL:"), ns_url);
+            if ns_data.is_null() {
+                return None;
+            }
+            let f_len: unsafe extern "C" fn(*mut c_void, *mut c_void) -> usize =
+                std::mem::transmute(objc_msgSend as *const ());
+            let f_bytes: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const u8 =
+                std::mem::transmute(objc_msgSend as *const ());
+            let len = f_len(ns_data, sel(c"length"));
+            let ptr = f_bytes(ns_data, sel(c"bytes"));
+            if ptr.is_null() || len == 0 || len > 8 * 1024 * 1024 {
+                return None;
+            }
+            Some(std::slice::from_raw_parts(ptr, len).to_vec())
+        })();
+
+        if !pool.is_null() {
+            f_void(pool, sel(c"drain"));
         }
-        Some(std::slice::from_raw_parts(ptr, len).to_vec())
+        result
     }
 }
 
@@ -1867,7 +1983,17 @@ pub fn parse_now_playing_ipc(payload: &str) -> NowPlayingSync {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_now_playing_ipc;
+    use super::{is_allowed_artwork_url, parse_now_playing_ipc};
+
+    #[test]
+    fn allows_only_spotify_cdn_artwork_urls() {
+        assert!(is_allowed_artwork_url("https://i.scdn.co/image/abc123"));
+        assert!(is_allowed_artwork_url("https://mosaic.scdn.co/300/abc"));
+        assert!(is_allowed_artwork_url("https://seed-mix-image.spotifycdn.com/v6/img/abc"));
+        assert!(!is_allowed_artwork_url("http://i.scdn.co/image/abc"));
+        assert!(!is_allowed_artwork_url("https://evil.example.com/pixel.png"));
+        assert!(!is_allowed_artwork_url("https://i.scdn.co.evil.com/x.png"));
+    }
 
     #[test]
     fn parses_now_playing_ipc_payload() {

@@ -862,9 +862,13 @@ use std::path::Path;
             ) -> *mut c_void = std::mem::transmute(objc_msgSend as *const ());
             let msg_set_bool: unsafe extern "C" fn(*mut c_void, *mut c_void, bool) =
                 std::mem::transmute(objc_msgSend as *const ());
+            let msg_responds: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> bool =
+                std::mem::transmute(objc_msgSend as *const ());
             let msg_set_obj: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) =
                 std::mem::transmute(objc_msgSend as *const ());
             let msg_set_isize: unsafe extern "C" fn(*mut c_void, *mut c_void, isize) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let msg_void: unsafe extern "C" fn(*mut c_void, *mut c_void) =
                 std::mem::transmute(objc_msgSend as *const ());
 
             let ns_string_cls = objc_getClass(c"NSString".as_ptr());
@@ -878,15 +882,23 @@ use std::path::Path;
             let toolbar =
                 msg_init_str(msg_alloc(ns_toolbar_cls, sel_alloc), sel_init_id, toolbar_id);
 
-            let sel_set_baseline = sel_registerName(c"setShowsBaselineSeparator:".as_ptr());
-            msg_set_bool(toolbar, sel_set_baseline, false);
+            if !toolbar.is_null() {
+                let sel_responds = sel_registerName(c"respondsToSelector:".as_ptr());
+                let sel_set_baseline = sel_registerName(c"setShowsBaselineSeparator:".as_ptr());
+                if msg_responds(toolbar, sel_responds, sel_set_baseline) {
+                    msg_set_bool(toolbar, sel_set_baseline, false);
+                }
 
-            let sel_set_toolbar = sel_registerName(c"setToolbar:".as_ptr());
-            msg_set_obj(ns_window, sel_set_toolbar, toolbar);
+                let sel_set_toolbar = sel_registerName(c"setToolbar:".as_ptr());
+                msg_set_obj(ns_window, sel_set_toolbar, toolbar);
 
-            // NSWindowToolbarStyleUnified = 3
-            let sel_set_style = sel_registerName(c"setToolbarStyle:".as_ptr());
-            msg_set_isize(ns_window, sel_set_style, 3);
+                // NSWindowToolbarStyleUnified = 3 (macOS 11+)
+                let sel_set_style = sel_registerName(c"setToolbarStyle:".as_ptr());
+                if msg_responds(ns_window, sel_responds, sel_set_style) {
+                    msg_set_isize(ns_window, sel_set_style, 3);
+                }
+                msg_void(toolbar, sel_registerName(c"release".as_ptr()));
+            }
         }
     }
 
