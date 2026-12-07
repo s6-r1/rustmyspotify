@@ -833,6 +833,63 @@ use std::path::Path;
         false
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn configure_macos_unified_toolbar(ns_window: *mut core::ffi::c_void) {
+        use core::ffi::{c_char, c_void};
+
+        #[link(name = "objc", kind = "dylib")]
+        unsafe extern "C" {
+            fn objc_getClass(name: *const c_char) -> *mut c_void;
+            fn sel_registerName(name: *const c_char) -> *mut c_void;
+            fn objc_msgSend();
+        }
+
+        unsafe {
+            if ns_window.is_null() {
+                return;
+            }
+            let msg_alloc: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void =
+                std::mem::transmute(objc_msgSend as *const ());
+            let msg_init_str: unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *mut c_void,
+            ) -> *mut c_void = std::mem::transmute(objc_msgSend as *const ());
+            let msg_str_utf8: unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *const c_char,
+            ) -> *mut c_void = std::mem::transmute(objc_msgSend as *const ());
+            let msg_set_bool: unsafe extern "C" fn(*mut c_void, *mut c_void, bool) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let msg_set_obj: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let msg_set_isize: unsafe extern "C" fn(*mut c_void, *mut c_void, isize) =
+                std::mem::transmute(objc_msgSend as *const ());
+
+            let ns_string_cls = objc_getClass(c"NSString".as_ptr());
+            let sel_str_utf8 = sel_registerName(c"stringWithUTF8String:".as_ptr());
+            let toolbar_id =
+                msg_str_utf8(ns_string_cls, sel_str_utf8, c"RustMySpotifyToolbar".as_ptr());
+
+            let ns_toolbar_cls = objc_getClass(c"NSToolbar".as_ptr());
+            let sel_alloc = sel_registerName(c"alloc".as_ptr());
+            let sel_init_id = sel_registerName(c"initWithIdentifier:".as_ptr());
+            let toolbar =
+                msg_init_str(msg_alloc(ns_toolbar_cls, sel_alloc), sel_init_id, toolbar_id);
+
+            let sel_set_baseline = sel_registerName(c"setShowsBaselineSeparator:".as_ptr());
+            msg_set_bool(toolbar, sel_set_baseline, false);
+
+            let sel_set_toolbar = sel_registerName(c"setToolbar:".as_ptr());
+            msg_set_obj(ns_window, sel_set_toolbar, toolbar);
+
+            // NSWindowToolbarStyleUnified = 3
+            let sel_set_style = sel_registerName(c"setToolbarStyle:".as_ptr());
+            msg_set_isize(ns_window, sel_set_style, 3);
+        }
+    }
+
     pub fn open_external_url(url: &str) {
         let lower = url.trim().to_ascii_lowercase();
         if !(lower.starts_with("https://") || lower.starts_with("http://")) {
@@ -1043,6 +1100,9 @@ pub use imp::{
     open_external_url, open_path_in_default_app, pick_download_folder, set_app_user_model_id,
     tag_main_window,
 };
+
+#[cfg(target_os = "macos")]
+pub use imp::configure_macos_unified_toolbar;
 
 #[cfg(test)]
 mod tests {

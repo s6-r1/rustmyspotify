@@ -15,8 +15,8 @@ impl Default for WindowGeometry {
         Self {
             x: None,
             y: None,
-            width: 1280,
-            height: 820,
+            width: 1360,
+            height: 860,
             maximized: false,
         }
     }

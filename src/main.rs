@@ -3,6 +3,8 @@
 mod adblock_engine;
 mod icon;
 mod icon_math;
+#[cfg(target_os = "macos")]
+mod macos_glass;
 mod platform;
 mod scripts;
 mod state;
@@ -15,21 +17,31 @@ use updater::StagedUpdate;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
-use tao::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
+use tao::dpi::{LogicalSize, PhysicalPosition};
+#[cfg(not(target_os = "macos"))]
+use tao::dpi::PhysicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Theme as TaoTheme, WindowBuilder};
+#[cfg(target_os = "macos")]
+use tray_icon::menu::AboutMetadata;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use wry::{
-    NewWindowResponse, PageLoadEvent, PermissionKind, PermissionResponse, Theme as WryTheme,
-    WebContext, WebViewBuilder,
+    NewWindowResponse, PageLoadEvent, PermissionKind, PermissionResponse, WebContext,
+    WebViewBuilder,
 };
+
+#[cfg(target_os = "macos")]
+use tao::platform::macos::{WindowBuilderExtMacOS, WindowExtMacOS};
 
 #[cfg(target_os = "windows")]
 use tao::platform::windows::{EventLoopBuilderExtWindows, WindowExtWindows};
 #[cfg(target_os = "windows")]
-use wry::{MemoryUsageLevel, ScrollBarStyle, WebViewBuilderExtWindows, WebViewExtWindows};
+use wry::{
+    MemoryUsageLevel, ScrollBarStyle, Theme as WryTheme, WebViewBuilderExtWindows,
+    WebViewExtWindows,
+};
 
 const FEEDBACK_ISSUE_URL: &str = "https://github.com/yvs1n/rustmyspotify/issues/new?template=feature_request.yml&title=%5BFeature%5D%3A+";
 
@@ -44,6 +56,10 @@ enum UserEvent {
     Taskbar(TaskbarCommand),
     TrayClick(TrayIconEvent),
     TrayMenu(MenuEvent),
+    #[cfg(target_os = "macos")]
+    NativeBar(macos_glass::NativeBarAction),
+    #[cfg(target_os = "macos")]
+    ArtworkLoaded(String, Vec<u8>),
 }
 
 fn main() {
@@ -73,6 +89,8 @@ fn main() {
     #[cfg(target_os = "windows")]
     event_loop_builder.with_theme(Some(TaoTheme::Dark));
     let event_loop = event_loop_builder.build();
+    #[cfg(target_os = "macos")]
+    let _app_menu = init_macos_menu_bar();
 
     let tray_proxy = event_loop.create_proxy();
     TrayIconEvent::set_event_handler(Some(move |event| {
@@ -88,13 +106,34 @@ fn main() {
 
     let mut window_builder = WindowBuilder::new()
         .with_title("RustMySpotify")
-        .with_decorations(false)
-        .with_inner_size(PhysicalSize::new(geometry.width, geometry.height))
-        .with_min_inner_size(LogicalSize::new(640.0, 480.0))
         .with_maximized(geometry.maximized)
-        .with_theme(Some(TaoTheme::Dark))
         .with_window_icon(win_icon.clone())
         .with_visible(false);
+
+    #[cfg(target_os = "macos")]
+    {
+        window_builder = window_builder
+            .with_decorations(true)
+            .with_inner_size(LogicalSize::new(
+                f64::from(geometry.width.max(960)),
+                f64::from(geometry.height.max(640)),
+            ))
+            .with_min_inner_size(LogicalSize::new(900.0, 600.0))
+            .with_titlebar_transparent(true)
+            .with_fullsize_content_view(true)
+            .with_title_hidden(true)
+            .with_movable_by_window_background(false)
+            .with_theme(None);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        window_builder = window_builder
+            .with_decorations(false)
+            .with_inner_size(PhysicalSize::new(geometry.width, geometry.height))
+            .with_min_inner_size(LogicalSize::new(640.0, 480.0))
+            .with_theme(Some(TaoTheme::Dark));
+    }
 
     if let (Some(x), Some(y)) = (geometry.x, geometry.y) {
         window_builder = window_builder.with_position(PhysicalPosition::new(x, y));
@@ -103,6 +142,9 @@ fn main() {
     let window = window_builder
         .build(&event_loop)
         .expect("Failed to create application window");
+
+    #[cfg(target_os = "macos")]
+    platform::configure_macos_unified_toolbar(window.ns_window());
 
     #[cfg(target_os = "windows")]
     let hwnd = window.hwnd();
@@ -131,7 +173,7 @@ fn main() {
         .with_autoplay(true)
         .with_devtools(enable_devtools)
         .with_hotkeys_zoom(false)
-        .with_back_forward_navigation_gestures(false)
+        .with_back_forward_navigation_gestures(cfg!(target_os = "macos"))
         .with_general_autofill_enabled(false)
         .with_clipboard(true)
         .with_initialization_script(scripts::INIT_SCRIPT)
@@ -163,11 +205,20 @@ fn main() {
         .with_new_window_req_handler(|url, _features| {
             if scripts::is_auth_popup_url(&url) {
                 NewWindowResponse::Allow
+            } else if scripts::is_google_recaptcha_url(&url) {
+                NewWindowResponse::Deny
             } else {
                 platform::open_external_url(&url);
                 NewWindowResponse::Deny
             }
         });
+
+    #[cfg(target_os = "macos")]
+    {
+        webview_builder = webview_builder.with_user_agent(
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Safari/605.1.15",
+        );
+    }
 
     #[cfg(target_os = "windows")]
     {
@@ -192,6 +243,26 @@ fn main() {
     let webview = webview_builder
         .build(&window)
         .expect("Failed to initialize embedded WebView2");
+
+    #[cfg(target_os = "macos")]
+    let native_np_bar = {
+        let logical = window.inner_size().to_logical::<f64>(window.scale_factor());
+        let np_proxy = event_loop.create_proxy();
+        let bar = macos_glass::MacOsNowPlayingBar::new(
+            window.ns_window(),
+            logical.width,
+            logical.height,
+            settings.app_volume,
+            settings.app_muted,
+            move |action| {
+                let _ = np_proxy.send_event(UserEvent::NativeBar(action));
+            },
+        );
+        if let Some(ref b) = bar {
+            b.set_visible(settings.redesign_enabled);
+        }
+        bar
+    };
 
     #[cfg(target_os = "windows")]
     install_webview2_adblocker(
@@ -300,6 +371,12 @@ fn main() {
     let feedback_id = item_feedback.id().clone();
     let quit_id = item_quit.id().clone();
 
+    #[cfg(target_os = "macos")]
+    let tray_icon: Option<tray_icon::TrayIcon> = {
+        let _ = tray_menu;
+        None
+    };
+    #[cfg(not(target_os = "macos"))]
     let tray_icon = icon::tray_icon().and_then(|ic| {
         TrayIconBuilder::new()
             .with_menu(Box::new(tray_menu))
@@ -349,6 +426,11 @@ fn main() {
                 event: WindowEvent::Resized(_),
                 ..
             } => {
+                #[cfg(target_os = "macos")]
+                if let Some(ref b) = native_np_bar {
+                    let logical = window.inner_size().to_logical::<f64>(window.scale_factor());
+                    b.resize_window(logical.width, logical.height);
+                }
                 #[cfg(target_os = "windows")]
                 {
                     let level = if window.is_minimized() || is_hidden {
@@ -468,6 +550,10 @@ fn main() {
                     } else if msg == "layout:toggle" {
                         settings.redesign_enabled = !settings.redesign_enabled;
                         settings.save(&app_cfg_path);
+                        #[cfg(target_os = "macos")]
+                        if let Some(ref b) = native_np_bar {
+                            b.set_visible(settings.redesign_enabled);
+                        }
                         item_layout.set_text(format_layout_menu_label(settings.redesign_enabled));
                         sync_webview_state(
                             &webview,
@@ -694,6 +780,10 @@ fn main() {
                         );
                     } else if msg == "mute:toggle" {
                         settings.app_muted = !settings.app_muted;
+                        #[cfg(target_os = "macos")]
+                        if let Some(ref b) = native_np_bar {
+                            b.sync_volume(settings.app_volume, settings.app_muted);
+                        }
                         apply_and_sync_volume(
                             &webview,
                             &mut settings,
@@ -714,6 +804,10 @@ fn main() {
                             settings.app_volume = v.min(100);
                             if settings.app_volume > 0 && settings.app_muted {
                                 settings.app_muted = false;
+                            }
+                            #[cfg(target_os = "macos")]
+                            if let Some(ref b) = native_np_bar {
+                                b.sync_volume(settings.app_volume, settings.app_muted);
                             }
                             apply_and_sync_volume(
                                 &webview,
@@ -738,6 +832,10 @@ fn main() {
                             if next > 0 && settings.app_muted {
                                 settings.app_muted = false;
                             }
+                            #[cfg(target_os = "macos")]
+                            if let Some(ref b) = native_np_bar {
+                                b.sync_volume(settings.app_volume, settings.app_muted);
+                            }
                             apply_and_sync_volume(
                                 &webview,
                                 &mut settings,
@@ -754,8 +852,240 @@ fn main() {
                                 &account_tier,
                             );
                         }
+                    } else if msg == "ui:dismiss_popovers" {
+                        #[cfg(target_os = "macos")]
+                        if let Some(ref b) = native_np_bar {
+                            b.dismiss_popovers();
+                        }
+                    } else if msg == "ui:toggle_settings" {
+                        #[cfg(target_os = "macos")]
+                        if let Some(ref b) = native_np_bar {
+                            b.sync_settings(
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                settings.redesign_enabled,
+                                settings.spotdl_enabled,
+                                &account_tier,
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                            );
+                            b.toggle_settings_panel();
+                        }
+                    } else if let Some(toast_msg) = msg.strip_prefix("toast:") {
+                        let _ = webview.evaluate_script(&scripts::build_toast_script(toast_msg));
+                    } else if let Some(np_payload) = msg.strip_prefix("np:") {
+                        #[cfg(target_os = "macos")]
+                        if let Some(ref b) = native_np_bar {
+                            let mut parsed = macos_glass::parse_now_playing_ipc(np_payload);
+                            parsed.visible = parsed.visible && settings.redesign_enabled;
+                            if let Some(art_url) = b.sync_playback(&parsed) {
+                                let art_proxy = update_proxy.clone();
+                                std::thread::spawn(move || {
+                                    if let Some(bytes) = macos_glass::fetch_https_bytes(&art_url) {
+                                        let _ = art_proxy.send_event(UserEvent::ArtworkLoaded(art_url, bytes));
+                                    }
+                                });
+                            }
+                        }
+                        #[cfg(not(target_os = "macos"))]
+                        let _ = np_payload;
                     }
                 }
+                #[cfg(target_os = "macos")]
+                UserEvent::ArtworkLoaded(url, bytes) => {
+                    if let Some(ref b) = native_np_bar {
+                        b.set_artwork_bytes(&url, &bytes);
+                    }
+                }
+                #[cfg(target_os = "macos")]
+                UserEvent::NativeBar(action) => match action {
+                    macos_glass::NativeBarAction::PlayPause => {
+                        let _ = webview.evaluate_script(scripts::JS_PLAY_PAUSE);
+                    }
+                    macos_glass::NativeBarAction::Prev => {
+                        let _ = webview.evaluate_script(scripts::JS_PREV_TRACK);
+                    }
+                    macos_glass::NativeBarAction::Next => {
+                        let _ = webview.evaluate_script(scripts::JS_NEXT_TRACK);
+                    }
+                    macos_glass::NativeBarAction::Shuffle => {
+                        let _ = webview.evaluate_script("window.__rmsToggleShuffle?.();");
+                    }
+                    macos_glass::NativeBarAction::Repeat => {
+                        let _ = webview.evaluate_script("window.__rmsToggleRepeat?.();");
+                    }
+                    macos_glass::NativeBarAction::ToggleQueue => {
+                        let _ = webview.evaluate_script("window.__rmsToggleQueue?.();");
+                    }
+                    macos_glass::NativeBarAction::NavBack => {
+                        let _ = webview.evaluate_script("window.history.back();");
+                    }
+                    macos_glass::NativeBarAction::NavForward => {
+                        let _ = webview.evaluate_script("window.history.forward();");
+                    }
+                    macos_glass::NativeBarAction::ToggleShield => {
+                        manual_shield_override = true;
+                        let next = !shield_enabled.get();
+                        set_shield_enabled(
+                            &webview,
+                            &adblock.borrow(),
+                            &shield_enabled,
+                            &blocked_count,
+                            &current_url.borrow(),
+                            &mut settings,
+                            &app_cfg_path,
+                            &item_shield,
+                            window.is_maximized(),
+                            staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
+                            next,
+                        );
+                        if let Some(ref b) = native_np_bar {
+                            b.sync_settings(
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                settings.redesign_enabled,
+                                settings.spotdl_enabled,
+                                &account_tier,
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                            );
+                        }
+                    }
+                    macos_glass::NativeBarAction::ToggleLayout => {
+                        settings.redesign_enabled = !settings.redesign_enabled;
+                        settings.save(&app_cfg_path);
+                        if let Some(ref b) = native_np_bar {
+                            b.set_visible(settings.redesign_enabled);
+                            b.sync_settings(
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                settings.redesign_enabled,
+                                settings.spotdl_enabled,
+                                &account_tier,
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                            );
+                        }
+                        item_layout.set_text(format_layout_menu_label(settings.redesign_enabled));
+                        sync_webview_state(
+                            &webview,
+                            shield_enabled.get(),
+                            blocked_count.get(),
+                            &settings,
+                            window.is_maximized(),
+                            staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
+                        );
+                    }
+                    macos_glass::NativeBarAction::ToggleSpotdl => {
+                        settings.spotdl_enabled = !settings.spotdl_enabled;
+                        spotdl_available = platform::is_spotdl_installed();
+                        settings.save(&app_cfg_path);
+                        if let Some(ref b) = native_np_bar {
+                            b.sync_settings(
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                settings.redesign_enabled,
+                                settings.spotdl_enabled,
+                                &account_tier,
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                            );
+                        }
+                        sync_webview_state(
+                            &webview,
+                            shield_enabled.get(),
+                            blocked_count.get(),
+                            &settings,
+                            window.is_maximized(),
+                            staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
+                        );
+                    }
+                    macos_glass::NativeBarAction::DownloadCurrent => {
+                        let _ = webview.evaluate_script("window.__rmsTriggerDownload?.();");
+                    }
+                    macos_glass::NativeBarAction::CheckOrApplyUpdate => {
+                        if let Some(ref update) = staged_update {
+                            if updater::apply_staged_update(&update.staged_path, true) {
+                                staged_update = None;
+                                save_state_and_exit(
+                                    &window,
+                                    &mut geometry,
+                                    &geom_path,
+                                    &settings,
+                                    &app_cfg_path,
+                                    None,
+                                );
+                                *control_flow = ControlFlow::Exit;
+                            }
+                        } else {
+                            spawn_update_check(update_proxy.clone(), false);
+                        }
+                    }
+                    macos_glass::NativeBarAction::OpenReportBug => {
+                        let _ = webview.evaluate_script("window.__rmsOpenReportModal?.('bug');");
+                    }
+                    macos_glass::NativeBarAction::OpenFeedback => {
+                        let _ = webview.evaluate_script("window.__rmsOpenReportModal?.('feature');");
+                    }
+                    macos_glass::NativeBarAction::Seek(ratio) => {
+                        let _ = webview.evaluate_script(&format!("window.__rmsSeekRatio?.({ratio:.5});"));
+                    }
+                    macos_glass::NativeBarAction::ToggleMute => {
+                        settings.app_muted = !settings.app_muted;
+                        if let Some(ref b) = native_np_bar {
+                            b.sync_volume(settings.app_volume, settings.app_muted);
+                        }
+                        let _ = webview.evaluate_script(&format!(
+                            "window.__rmsSetDomVolume?.({}, {});",
+                            settings.app_volume, settings.app_muted
+                        ));
+                        apply_and_sync_volume(
+                            &webview,
+                            &mut settings,
+                            &app_cfg_path,
+                            shield_enabled.get(),
+                            blocked_count.get(),
+                            &vol_submenu,
+                            &item_vol_mute,
+                            &mut taskbar_bar,
+                            is_playing,
+                            window.is_maximized(),
+                            staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
+                        );
+                    }
+                    macos_glass::NativeBarAction::Volume(v) => {
+                        settings.app_volume = v.min(100);
+                        if settings.app_volume > 0 && settings.app_muted {
+                            settings.app_muted = false;
+                        }
+                        if let Some(ref b) = native_np_bar {
+                            b.sync_volume(settings.app_volume, settings.app_muted);
+                        }
+                        let _ = webview.evaluate_script(&format!(
+                            "window.__rmsSetDomVolume?.({}, {});",
+                            settings.app_volume, settings.app_muted
+                        ));
+                        apply_and_sync_volume(
+                            &webview,
+                            &mut settings,
+                            &app_cfg_path,
+                            shield_enabled.get(),
+                            blocked_count.get(),
+                            &vol_submenu,
+                            &item_vol_mute,
+                            &mut taskbar_bar,
+                            is_playing,
+                            window.is_maximized(),
+                            staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
+                        );
+                    }
+                },
                 UserEvent::Taskbar(cmd) => match cmd {
                     TaskbarCommand::Prev => {
                         let _ = webview.evaluate_script(scripts::JS_PREV_TRACK);
@@ -1002,10 +1332,19 @@ fn save_state_and_exit(
 ) {
     geometry.maximized = window.is_maximized();
     if !geometry.maximized && !window.is_minimized() {
-        let size = window.inner_size();
-        if size.width >= 480 && size.height >= 360 {
-            geometry.width = size.width;
-            geometry.height = size.height;
+        #[cfg(target_os = "macos")]
+        let (w, h) = {
+            let logical = window.inner_size().to_logical::<u32>(window.scale_factor());
+            (logical.width, logical.height)
+        };
+        #[cfg(not(target_os = "macos"))]
+        let (w, h) = {
+            let size = window.inner_size();
+            (size.width, size.height)
+        };
+        if w >= 480 && h >= 360 {
+            geometry.width = w;
+            geometry.height = h;
         }
         if let Ok(pos) = window.outer_position() {
             geometry.x = Some(pos.x);
@@ -1018,6 +1357,60 @@ fn save_state_and_exit(
     if let Some(update) = staged_update {
         let _ = updater::apply_staged_update(&update.staged_path, false);
     }
+
+    #[cfg(target_os = "macos")]
+    std::process::exit(0);
+}
+
+#[cfg(target_os = "macos")]
+fn init_macos_menu_bar() -> Menu {
+    let menu_bar = Menu::new();
+
+    let app_menu = Submenu::new("RustMySpotify", true);
+    let _ = app_menu.append_items(&[
+        &PredefinedMenuItem::about(
+            Some("About RustMySpotify"),
+            Some(AboutMetadata {
+                name: Some("RustMySpotify".to_string()),
+                version: Some(updater::CURRENT_VERSION.to_string()),
+                ..Default::default()
+            }),
+        ),
+        &PredefinedMenuItem::separator(),
+        &PredefinedMenuItem::services(None),
+        &PredefinedMenuItem::separator(),
+        &PredefinedMenuItem::hide(None),
+        &PredefinedMenuItem::hide_others(None),
+        &PredefinedMenuItem::show_all(None),
+        &PredefinedMenuItem::separator(),
+        &PredefinedMenuItem::quit(None),
+    ]);
+
+    let edit_menu = Submenu::new("Edit", true);
+    let _ = edit_menu.append_items(&[
+        &PredefinedMenuItem::undo(None),
+        &PredefinedMenuItem::redo(None),
+        &PredefinedMenuItem::separator(),
+        &PredefinedMenuItem::cut(None),
+        &PredefinedMenuItem::copy(None),
+        &PredefinedMenuItem::paste(None),
+        &PredefinedMenuItem::select_all(None),
+    ]);
+
+    let view_menu = Submenu::new("View", true);
+    let _ = view_menu.append_items(&[&PredefinedMenuItem::fullscreen(None)]);
+
+    let window_menu = Submenu::new("Window", true);
+    let _ = window_menu.append_items(&[
+        &PredefinedMenuItem::minimize(None),
+        &PredefinedMenuItem::maximize(None),
+        &PredefinedMenuItem::separator(),
+        &PredefinedMenuItem::close_window(None),
+    ]);
+
+    let _ = menu_bar.append_items(&[&app_menu, &edit_menu, &view_menu, &window_menu]);
+    menu_bar.init_for_nsapp();
+    menu_bar
 }
 
 #[cfg(target_os = "windows")]
