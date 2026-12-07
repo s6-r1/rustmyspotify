@@ -105,6 +105,7 @@ pub struct AppSettings {
     pub app_muted: bool,
     pub download_dir: Option<PathBuf>,
     pub spotdl_enabled: bool,
+    pub redesign_enabled: bool,
 }
 
 impl Default for AppSettings {
@@ -115,6 +116,7 @@ impl Default for AppSettings {
             app_muted: false,
             download_dir: None,
             spotdl_enabled: true,
+            redesign_enabled: true,
         }
     }
 }
@@ -156,6 +158,7 @@ impl AppSettings {
                     }
                 }
                 "spotdl_enabled" => s.spotdl_enabled = val == "true" || val == "1",
+                "redesign_enabled" => s.redesign_enabled = val == "true" || val == "1",
                 _ => {}
             }
         }
@@ -164,8 +167,12 @@ impl AppSettings {
 
     fn serialize(&self) -> String {
         let mut out = format!(
-            "shield_enabled={}\napp_volume={}\napp_muted={}\nspotdl_enabled={}\n",
-            self.shield_enabled, self.app_volume, self.app_muted, self.spotdl_enabled
+            "shield_enabled={}\napp_volume={}\napp_muted={}\nspotdl_enabled={}\nredesign_enabled={}\n",
+            self.shield_enabled,
+            self.app_volume,
+            self.app_muted,
+            self.spotdl_enabled,
+            self.redesign_enabled
         );
         if let Some(dir) = &self.download_dir {
             out.push_str(&format!("download_dir={}\n", dir.display()));
@@ -229,6 +236,7 @@ mod tests {
             app_muted: true,
             download_dir: Some(PathBuf::from("C:\\Music\\Spotify")),
             spotdl_enabled: false,
+            redesign_enabled: false,
         };
         assert_eq!(AppSettings::parse(&original.serialize()), original);
 
@@ -237,5 +245,6 @@ mod tests {
         assert_eq!(clamped.app_volume, 100);
         assert!(!clamped.app_muted);
         assert!(clamped.spotdl_enabled);
+        assert!(clamped.redesign_enabled);
     }
 }

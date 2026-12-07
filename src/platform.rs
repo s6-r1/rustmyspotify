@@ -229,6 +229,33 @@ mod imp {
         }
     }
 
+    pub fn capture_window_screenshot_to_clipboard(hwnd_raw: isize, out_path: &Path) -> bool {
+        use std::os::windows::process::CommandExt;
+        if let Some(parent) = out_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let path_escaped = out_path.to_string_lossy().replace('\'', "''");
+        let ps = format!(
+            "Add-Type -AssemblyName System.Drawing,System.Windows.Forms; \
+             Add-Type 'using System; using System.Runtime.InteropServices; public class Cap {{ [StructLayout(LayoutKind.Sequential)] public struct RECT {{ public int L,T,R,B; }} [DllImport(\"user32.dll\")] public static extern bool GetWindowRect(IntPtr h, out RECT r); [DllImport(\"user32.dll\")] public static extern bool PrintWindow(IntPtr h, IntPtr d, uint f); }}'; \
+             $h = [IntPtr]{hwnd_raw}; $r = New-Object Cap+RECT; \
+             if ([Cap]::GetWindowRect($h, [ref]$r)) {{ \
+               $w = [Math]::Max(1, $r.R - $r.L); $ht = [Math]::Max(1, $r.B - $r.T); \
+               $b = New-Object System.Drawing.Bitmap($w, $ht); \
+               $g = [System.Drawing.Graphics]::FromImage($b); \
+               $hdc = $g.GetHdc(); [Cap]::PrintWindow($h, $hdc, 2) | Out-Null; $g.ReleaseHdc($hdc); \
+               $b.Save('{path_escaped}', [System.Drawing.Imaging.ImageFormat]::Png); \
+               [System.Windows.Forms.Clipboard]::SetImage($b); \
+               $g.Dispose(); $b.Dispose(); \
+             }}"
+        );
+        std::process::Command::new("powershell")
+            .args(["-NoProfile", "-STA", "-Command", &ps])
+            .creation_flags(0x0800_0000)
+            .status()
+            .is_ok_and(|s| s.success())
+    }
+
     pub fn open_path_in_default_app(path: &Path) {
         let wide_path = to_wide(&path.to_string_lossy());
         let wide_open = to_wide("open");
@@ -696,6 +723,35 @@ use std::path::Path;
         let _ = std::process::Command::new("xdg-open").arg(url).spawn();
     }
 
+    pub fn capture_window_screenshot_to_clipboard(_hwnd_raw: isize, out_path: &std::path::Path) -> bool {
+        if let Some(parent) = out_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let _ = std::process::Command::new("screencapture")
+                .args(["-x", "-c", &out_path.to_string_lossy()])
+                .status()
+                .is_ok_and(|s| s.success());
+            return out_path.exists();
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            let ok = std::process::Command::new("gnome-screenshot")
+                .args(["-w", "-f", &out_path.to_string_lossy()])
+                .status()
+                .is_ok_and(|s| s.success());
+            if ok {
+                let _ = std::process::Command::new("xclip")
+                    .args(["-selection", "clipboard", "-t", "image/png", "-i", &out_path.to_string_lossy()])
+                    .spawn();
+            }
+            return ok;
+        }
+        #[allow(unreachable_code)]
+        false
+    }
+
     pub fn open_path_in_default_app(path: &std::path::Path) {
         #[cfg(target_os = "macos")]
         let _ = std::process::Command::new("open").arg(path).spawn();
@@ -862,8 +918,8 @@ pub fn sanitize_spotify_media_url(raw: &str) -> Option<String> {
 
 pub use imp::{
     TaskbarMediaBar, acquire_single_instance, apply_app_volume, apply_dark_titlebar,
-    install_taskbar_hook, launch_spotdl_in_cmd, open_external_url, open_path_in_default_app,
-    pick_download_folder, tag_main_window,
+    capture_window_screenshot_to_clipboard, install_taskbar_hook, launch_spotdl_in_cmd,
+    open_external_url, open_path_in_default_app, pick_download_folder, tag_main_window,
 };
 
 #[cfg(test)]

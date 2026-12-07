@@ -4,7 +4,7 @@ use adblock::request::Request;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const CACHE_MAGIC: &[u8; 8] = b"RMSADB02";
+const CACHE_MAGIC: &[u8; 8] = b"RMSADB04";
 
 const DEFAULT_CUSTOM_FILTERS_TEMPLATE: &str = "\
 ! RustMySpotify Custom Filters (Brave / Adblock Plus / uBlock syntax)
@@ -17,30 +17,18 @@ const DEFAULT_CUSTOM_FILTERS_TEMPLATE: &str = "\
 ";
 
 /// Curated Brave-compatible filter rules focused on Spotify ad/telemetry
-/// endpoints (across all regional spclient subdomains) and third-party ad
-/// networks while keeping playback, artwork, search, lyrics, and OAuth untouched.
+/// endpoints and third-party ad networks while keeping playback CDNs,
+/// Widevine DRM, storage-resolve, artwork, search, lyrics, and OAuth untouched.
 pub const BUILTIN_RULES: &str = r#"
-! === Spotify ad & telemetry endpoints (all regional spclient & ad hosts) ===
+! === Spotify ad & telemetry beacons (never block audio/ad-audio CDNs or playback control) ===
 ||adeventtracker.spotify.com^
-||ads-fa.spotify.com^
 ||ads.spotify.com^
 ||analytics.spotify.com^
 ||pixel.spotify.com^
 ||log.spotify.com^
 ||log2.spotify.com^
-||audio-sp-*.spotifycdn.com^
-||audio-sp-*.pscdn.co^
-||spotify.com/ads/
-||spotify.com/ad-logic/
-||spotify.com/gabo-receiver-service/
-||spotify.com/sponsored-content/
-*spclient*.spotify.com/ads/
-*spclient*.spotify.com/ad-logic/
 *spclient*.spotify.com/gabo-receiver-service/
 *spclient*.spotify.com/sponsored-content/
-||audio-ak-spotify-com.akamaized.net/ad/
-||heads-ak-spotify-com.akamaized.net/ad/
-||audio4-ak-spotify-com.akamaized.net/ad/
 
 ! === Third-party ad & tracking networks (EasyList / EasyPrivacy core) ===
 ||doubleclick.net^
@@ -95,20 +83,10 @@ open.spotify.com##[aria-label*="Advertisement"]
 open.spotify.com##div[class*="ad-slot"]
 "#;
 
-/// Minimal valid silent MP3 frame (MPEG1 Layer 3, 32kbps, 44.1kHz) so blocked
-/// audio ad streams resolve immediately without stalling the HTML5 audio element.
-pub const SILENT_MP3_BYTES: &[u8] = &[
-    0xFF, 0xFB, 0x10, 0xC4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x49, 0x6E, 0x66, 0x6F, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-];
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BlockAction {
     Allow,
     EmptyJson,
-    EmptyMedia,
     Deny,
 }
 
@@ -154,6 +132,11 @@ impl AdblockEngine {
         if !(url.starts_with("https://") || url.starts_with("http://")) {
             return BlockAction::Allow;
         }
+        // Fail-safe guard: never interfere with music streams, Widevine EME licenses,
+        // playback state/storage APIs, UI chunks, artwork, or sign-in providers.
+        if is_playback_or_auth_url(url, request_type) {
+            return BlockAction::Allow;
+        }
         let Ok(request) = Request::new(url, source_url, request_type, method) else {
             return BlockAction::Allow;
         };
@@ -162,7 +145,7 @@ impl AdblockEngine {
         }
 
         match request_type {
-            "media" => BlockAction::EmptyMedia,
+            "media" => BlockAction::Allow,
             "xhr" | "fetch" if url.contains("spotify.com") => BlockAction::EmptyJson,
             _ => BlockAction::Deny,
         }
@@ -221,6 +204,45 @@ pub fn custom_filters_path(data_dir: &Path) -> PathBuf {
     data_dir.join("filters.txt")
 }
 
+fn is_playback_or_auth_url(url: &str, request_type: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    if request_type == "media" {
+        return true;
+    }
+    if lower.contains("scdn.co")
+        || lower.contains("spotifycdn.com")
+        || lower.contains("pscdn.co")
+        || lower.contains("akamaized.net")
+    {
+        return true;
+    }
+    if lower.contains("accounts.spotify.com")
+        || lower.contains("login.spotify.com")
+        || lower.contains("accounts.google.com")
+        || lower.contains("appleid.apple.com")
+        || lower.contains("dealer.spotify.com")
+        || lower.contains("api.spotify.com")
+        || lower.contains("api-partner.spotify.com")
+    {
+        return true;
+    }
+    const PLAYBACK_PATHS: &[&str] = &[
+        "widevine",
+        "license",
+        "storage-resolve",
+        "track-playback",
+        "connect-state",
+        "seektable",
+        "melody",
+        "color-lyrics",
+        "/bootstrap/",
+        "/playlist/",
+        "/collection/",
+        "/metadata/",
+    ];
+    PLAYBACK_PATHS.iter().any(|p| lower.contains(p))
+}
+
 fn fnv1a64(chunks: &[&[u8]]) -> u64 {
     let mut hash: u64 = 0xcbf29ce484222325;
     for chunk in chunks {
@@ -250,30 +272,21 @@ mod tests {
         );
         assert_eq!(
             engine.evaluate_request(
-                "https://gue1-spclient.spotify.com/ad-logic/state",
+                "https://gue1-spclient.spotify.com/gabo-receiver-service/v2/events",
                 "https://open.spotify.com/",
                 "fetch",
-                "GET",
+                "POST",
             ),
             BlockAction::EmptyJson
         );
         assert_eq!(
             engine.evaluate_request(
-                "https://gew1-spclient.spotify.com/ads/v2/config",
+                "https://gew1-spclient.spotify.com/sponsored-content/v1/slot",
                 "https://open.spotify.com/",
                 "xhr",
                 "GET",
             ),
             BlockAction::EmptyJson
-        );
-        assert_eq!(
-            engine.evaluate_request(
-                "https://audio-sp-lon.spotifycdn.com/ad123.mp3",
-                "https://open.spotify.com/",
-                "media",
-                "GET",
-            ),
-            BlockAction::EmptyMedia
         );
         assert_eq!(
             engine.evaluate_request(
@@ -284,6 +297,24 @@ mod tests {
             ),
             BlockAction::Deny
         );
+    }
+
+    #[test]
+    fn never_blocks_spotify_audio_cdn_streams_or_drm() {
+        let engine = AdblockEngine::from_rules_for_test("||spotifycdn.com^\n||widevine^");
+        for (url, kind) in [
+            ("https://audio-sp-lon.spotifycdn.com/audio/track123", "xhr"),
+            ("https://audio-sp-fra.pscdn.co/mp4/chunk.m4s", "fetch"),
+            ("https://audio-fa.scdn.co/audio/track123", "media"),
+            ("https://gew1-spclient.spotify.com/storage-resolve/v2/files/audio/interactive/1", "xhr"),
+            ("https://gew1-spclient.spotify.com/widevine-license/v1/audio/license", "fetch"),
+        ] {
+            assert_eq!(
+                engine.evaluate_request(url, "https://open.spotify.com/", kind, "GET"),
+                BlockAction::Allow,
+                "Playback resource must always be allowed: {url}"
+            );
+        }
     }
 
     #[test]
