@@ -145,8 +145,21 @@ pub fn window_icon() -> Option<tao::window::Icon> {
 }
 
 pub fn tray_icon() -> Option<tray_icon::Icon> {
-    let size = 32;
-    tray_icon::Icon::from_rgba(generate_rgba(size), size, size).ok()
+    #[cfg(target_os = "macos")]
+    {
+        let size = 44;
+        tray_icon::Icon::from_rgba(
+            icon_math::generate_macos_template_icon_rgba(size),
+            size,
+            size,
+        )
+        .ok()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let size = 32;
+        tray_icon::Icon::from_rgba(generate_rgba(size), size, size).ok()
+    }
 }
 
 #[cfg(test)]
@@ -160,6 +173,15 @@ mod tests {
         assert_eq!(data[3], 0);
         let center_idx = ((16 * 32 + 16) * 4) as usize;
         assert_eq!(data[center_idx + 3], 255);
+    }
+
+    #[test]
+    fn generates_monochrome_macos_menu_bar_template_icon() {
+        let data = icon_math::generate_macos_template_icon_rgba(44);
+        assert_eq!(data.len(), 44 * 44 * 4);
+        assert_eq!(data[3], 0);
+        assert!(data.chunks_exact(4).all(|px| px[0] == 0 && px[1] == 0 && px[2] == 0));
+        assert!(data.chunks_exact(4).any(|px| px[3] == 255));
     }
 
     #[test]
