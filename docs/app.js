@@ -74,7 +74,7 @@
   };
 
   let activeOs = detectOs();
-  let latestTag = 'v0.2.4';
+  let latestTag = 'v0.2.5';
   let liveUrls = {};
 
   function detectOs() {
@@ -193,7 +193,71 @@
     const mixerReadout = document.getElementById('mixerValueReadout');
     const simVolRange = document.getElementById('simVolumeRange');
     const simVolLabel = document.getElementById('simVolumeLabel');
+    const simVolWrap = document.getElementById('simVolWrap');
     const simBarVolText = document.getElementById('simBarVolText');
+    const simThemeFusionBtn = document.getElementById('simThemeFusionBtn');
+    const simThemeClassicBtn = document.getElementById('simThemeClassicBtn');
+    const simFusionClassicBtn = document.getElementById('simFusionClassicBtn');
+
+    const simHomeView = document.getElementById('simHomeView');
+    const simEntityView = document.getElementById('simEntityView');
+    const showSimView = (view, idx = 0) => {
+      const isEntity = view === 'entity' && simWindow?.dataset.simTheme === 'fusion';
+      simHomeView?.classList.toggle('is-hidden', isEntity);
+      simEntityView?.classList.toggle('is-hidden', !isEntity);
+      if (isEntity) {
+        const meta = [
+          { kicker: 'Playlist', title: 'Liked Songs', stats: 'Demo User • 128 songs • Monochrome Hero', badge: 'LS' },
+          { kicker: 'Playlist', title: 'Rusty Beats', stats: 'Demo User • 42 songs • Actions Inline', badge: 'RB' },
+          { kicker: 'Playlist', title: 'Deep Focus Code', stats: 'Demo User • 46 songs • 12-Column Grid', badge: 'FC' },
+          { kicker: 'Album', title: 'Night Drive Synth', stats: 'Analog Echo • 11 tracks • Uniform Canvas', badge: 'SW' }
+        ][idx % 4];
+        document.getElementById('simEntityKicker').textContent = meta.kicker;
+        document.getElementById('simEntityTitle').textContent = meta.title;
+        document.getElementById('simEntityStats').textContent = meta.stats;
+        document.getElementById('simEntityCover').textContent = meta.badge;
+        const rows = document.getElementById('simEntityRows');
+        if (rows) {
+          rows.innerHTML = SIM_TRACKS.map((t, i) => `
+            <button type="button" class="rms-erow" data-erow-idx="${i}">
+              <span class="tabular" style="color:var(--ink-muted)">${i + 1}</span>
+              <span><strong>${t.title}</strong><small>${t.artist}</small></span>
+              <span class="tabular" style="color:var(--ink-muted)">03:18</span>
+            </button>
+          `).join('');
+          rows.querySelectorAll('[data-erow-idx]').forEach((b) => {
+            b.addEventListener('click', () => {
+              trackIdx = Number(b.dataset.erowIdx);
+              isPlaying = true;
+              syncTrackUi();
+            });
+          });
+        }
+      }
+    };
+
+    const applySimTheme = (mode) => {
+      const next = mode === 'classic' ? 'classic' : 'fusion';
+      if (simWindow) simWindow.dataset.simTheme = next;
+      simThemeFusionBtn?.setAttribute('aria-pressed', String(next === 'fusion'));
+      simThemeClassicBtn?.setAttribute('aria-pressed', String(next === 'classic'));
+      if (next === 'classic') showSimView('home');
+    };
+
+    simThemeFusionBtn?.addEventListener('click', () => applySimTheme('fusion'));
+    simThemeClassicBtn?.addEventListener('click', () => applySimTheme('classic'));
+    simFusionClassicBtn?.addEventListener('click', () => applySimTheme('classic'));
+    document.querySelectorAll('[data-sim-nav]').forEach((el) => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('[data-sim-nav]').forEach((x) => x.classList.toggle('is-on', x === el));
+        showSimView('home');
+      });
+    });
+    document.getElementById('simBackHomeBtn')?.addEventListener('click', () => showSimView('home'));
+    document.getElementById('simEntityPlayBtn')?.addEventListener('click', () => { isPlaying = true; syncTrackUi(); });
+    document.getElementById('simSideBugBtn')?.addEventListener('click', () => showPopover('GitHub Bug Template', '<div>Opens GitHub Bug issue prefilled with OS, v0.2.5 info & optional screenshot.</div>'));
+    document.getElementById('simSideFbBtn')?.addEventListener('click', () => showPopover('GitHub Feedback Template', '<div>Opens GitHub Feature Request template directly from the sidebar.</div>'));
+    applySimTheme('fusion');
     const simPlayBtn = document.getElementById('simPlayBtn');
     const simScrub = document.getElementById('simScrubRange');
     const simElapsed = document.getElementById('simElapsed');
@@ -210,6 +274,7 @@
       const shown = simMuted ? 'Muted' : `${simVol}%`;
       if (simVolRange) simVolRange.value = String(simVol);
       if (simVolLabel) simVolLabel.textContent = shown;
+      if (simVolWrap) simVolWrap.dataset.hover = simMuted ? 'Audio Muted' : `App Volume: ${simVol}%`;
       if (simBarVolText) simBarVolText.textContent = `Vol ${shown}`;
       if (mixerRange) mixerRange.value = String(simVol);
       if (mixerReadout) mixerReadout.textContent = shown;
@@ -301,6 +366,9 @@
         shieldOn = !shieldOn;
         simShieldBtn?.classList.toggle('is-on', shieldOn);
         simShieldBtn?.setAttribute('aria-pressed', String(shieldOn));
+        if (simShieldBtn) {
+          simShieldBtn.dataset.hover = shieldOn ? `Ad Shield On • ${blockedCount} blocked` : 'Ad Shield Paused';
+        }
         const banner = document.getElementById('simAdStatusBanner');
         if (banner) banner.textContent = shieldOn ? 'Ad Shield: Active' : 'Ad Shield: Paused';
         openShieldPopover();
@@ -383,9 +451,13 @@
     // Playlist / track picking & live search filter
     document.querySelectorAll('[data-track-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        trackIdx = Number(btn.dataset.trackIdx) % SIM_TRACKS.length;
+        const idx = Number(btn.dataset.trackIdx) % SIM_TRACKS.length;
+        trackIdx = idx;
         isPlaying = true;
         syncTrackUi();
+        if (btn.classList.contains('rms-lib-btn')) {
+          showSimView('entity', idx);
+        }
       });
     });
 

@@ -41,7 +41,7 @@
         "name": "RustMySpotify",
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "Windows 10, Windows 11, macOS 12+, Linux x64",
-        "softwareVersion": "0.2.4",
+        "softwareVersion": "0.2.5",
         "license": "https://opensource.org/licenses/MIT",
         "url": "https://rustmyspotify.pages.dev/",
         "downloadUrl": "https://github.com/yvs1n/rustmyspotify/releases/latest",
@@ -137,7 +137,7 @@
                 <polyline points="7 10 12 15 17 10"></polyline>
                 <line x1="12" y1="15" x2="12" y2="3"></line>
               </svg>
-              <span id="heroPrimaryLabel">Download v0.2.4</span>
+              <span id="heroPrimaryLabel">Download v0.2.5</span>
             </a>
             <a class="btn btn-hairline" href="https://github.com/yvs1n/rustmyspotify" target="_blank" rel="noopener noreferrer">
               GitHub Repo
@@ -167,14 +167,17 @@
           <div class="stage-callout-bar" id="zoneCalloutBar">
             <div>
               <strong id="zoneTag">01 / Custom Titlebar</strong>
-              <span id="zoneNote">Click any control in the black top strip below—toggle the ad shield, drag the volume slider, test spotdl, or play sample tracks.</span>
+              <span id="zoneNote">Click any control below—switch between Fusion &amp; Classic UI, toggle the ad shield, drag the volume slider, or play sample tracks.</span>
             </div>
-            <span class="version-pill tabular">Interactive Demo</span>
+            <div class="sim-theme-switch" role="group" aria-label="Preview UI Theme">
+              <button type="button" class="sim-theme-pill" id="simThemeFusionBtn" aria-pressed="true">Fusion UI</button>
+              <button type="button" class="sim-theme-pill" id="simThemeClassicBtn" aria-pressed="false">Classic UI</button>
+            </div>
           </div>
 
-          <!-- Interactive Simulated RustMySpotify Desktop Client -->
-          <div class="rms-sim-window" id="simWindow" aria-label="Interactive RustMySpotify application window preview">
-            <!-- Simulated 38px RustMySpotify Custom Titlebar -->
+          <!-- Interactive Simulated RustMySpotify Desktop Client (Fusion UI default) -->
+          <div class="rms-sim-window" id="simWindow" data-sim-theme="fusion" aria-label="Interactive RustMySpotify application window preview">
+            <!-- Simulated RustMySpotify Top Bar / Floating Hover Circles -->
             <div class="rms-sim-titlebar">
               <div class="rms-sim-winbrand">
                 <img src="assets/logo-rusted.svg" alt="" width="16" height="16" />
@@ -188,17 +191,17 @@
                     <polyline points="7 10 12 15 17 10"></polyline>
                     <line x1="12" y1="15" x2="12" y2="3"></line>
                   </svg>
-                  <span>Download</span>
+                  <span class="cap-txt">Download</span>
                 </button>
 
-                <button type="button" class="rms-cap-btn rms-cap-shield is-on" id="simShieldBtn" aria-pressed="true" title="Toggle ad-block shield & view blocked log">
+                <button type="button" class="rms-cap-btn rms-cap-shield is-on" id="simShieldBtn" aria-pressed="true" data-hover="Ad Shield On • 14 blocked" title="Toggle ad-block shield & view blocked log">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                   </svg>
-                  <span class="tabular" id="simShieldCount">14</span>
+                  <span class="tabular cap-txt" id="simShieldCount">14</span>
                 </button>
 
-                <div class="rms-cap-vol" title="Adjust per-app audio mixer">
+                <div class="rms-cap-vol" id="simVolWrap" data-hover="App Volume: 82%" title="Adjust per-app audio mixer">
                   <button type="button" class="rms-cap-mute" id="simMuteBtn" aria-label="Mute simulated audio">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -206,7 +209,7 @@
                     </svg>
                   </button>
                   <input id="simVolumeRange" type="range" min="0" max="100" value="82" aria-label="Simulated app volume" />
-                  <span class="tabular" id="simVolumeLabel">82%</span>
+                  <span class="tabular cap-txt" id="simVolumeLabel">82%</span>
                 </div>
               </div>
 
@@ -265,10 +268,22 @@
               </div>
             </div>
 
-            <!-- Simulated 3-Column Spotify Body -->
+            <!-- Simulated 3-Column Spotify / Apple HIG Body -->
             <div class="rms-sp-body">
               <aside class="rms-sp-pane rms-sp-sidebar">
-                <div class="rms-pane-label">Your Library</div>
+                <div class="rms-fusion-brand">
+                  <img src="assets/logo-rusted.svg" alt="" width="16" height="16" />
+                  <span>RustMySpotify</span>
+                </div>
+                <div class="rms-pane-label classic-only-label">Your Library</div>
+                <div class="rms-fusion-nav">
+                  <div class="rms-fn-sec">
+                    <span class="rms-fn-link" data-sim-nav="search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>Search</span>
+                    <span class="rms-fn-link is-on" data-sim-nav="home"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</span>
+                    <span class="rms-fn-link" data-sim-nav="new"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>New</span>
+                  </div>
+                  <div class="rms-fn-cap">Playlists</div>
+                </div>
                 <div class="rms-lib-items" id="simLibList">
                   <button type="button" class="rms-lib-btn is-selected" data-track-idx="0">
                     <span class="rms-tile rms-g1">
@@ -289,44 +304,79 @@
                     <span><strong>Night Drive Synth</strong><small>Album • Analog Echo</small></span>
                   </button>
                 </div>
+                <div class="rms-side-bottom">
+                  <div class="rms-side-actions">
+                    <button type="button" class="rms-side-mini" id="simSideBugBtn" title="Report a Bug">Bug</button>
+                    <button type="button" class="rms-side-mini" id="simSideFbBtn" title="Send Feedback">Feedback</button>
+                  </div>
+                  <div class="rms-fusion-foot">
+                    <span class="rms-ff-user"><i aria-hidden="true">R</i>Demo User</span>
+                    <button type="button" class="rms-ff-classic" id="simFusionClassicBtn" title="Switch preview to Classic Spotify UI">Classic</button>
+                  </div>
+                </div>
               </aside>
 
               <div class="rms-sp-pane rms-sp-main">
-                <div class="rms-sp-chips" role="group" aria-label="Filter home shelves">
-                  <button type="button" class="rms-sp-chip is-selected" data-cat="all">All</button>
-                  <button type="button" class="rms-sp-chip" data-cat="music">Music</button>
-                  <button type="button" class="rms-sp-chip" data-cat="focus">Focus</button>
+                <div id="simHomeView">
+                  <div class="rms-fusion-heading">Home</div>
+                  <div class="rms-sp-chips" role="group" aria-label="Filter home shelves">
+                    <button type="button" class="rms-sp-chip is-selected" data-cat="all">All</button>
+                    <button type="button" class="rms-sp-chip" data-cat="music">Music</button>
+                    <button type="button" class="rms-sp-chip" data-cat="focus">Focus</button>
+                  </div>
+
+                  <div class="rms-quick-tracks" id="simQuickGrid">
+                    <button type="button" class="rms-quick-btn is-playing" data-track-idx="0" data-cat="music">
+                      <span class="rms-q-art rms-g3">01</span><span>Oxidized Signal</span>
+                    </button>
+                    <button type="button" class="rms-quick-btn" data-track-idx="1" data-cat="focus">
+                      <span class="rms-q-art rms-g2">SW</span><span>Sub-Zero Latency</span>
+                    </button>
+                    <button type="button" class="rms-quick-btn" data-track-idx="2" data-cat="focus">
+                      <span class="rms-q-art rms-g4">DF</span><span>Night Shift Compiler</span>
+                    </button>
+                    <button type="button" class="rms-quick-btn" data-track-idx="3" data-cat="music">
+                      <span class="rms-q-art rms-g5">LF</span><span>Copperline Keys</span>
+                    </button>
+                  </div>
+
+                  <div class="rms-pane-label" style="margin-top: 0.9rem;">Made For Demo</div>
+                  <div class="rms-mix-cards" id="simMixGrid">
+                    <button type="button" class="rms-mix-tile" data-track-idx="0" data-cat="music">
+                      <span class="rms-mix-art rms-g5">DISCOVER<br/>WEEKLY</span>
+                      <strong>Discover Weekly</strong>
+                    </button>
+                    <button type="button" class="rms-mix-tile" data-track-idx="1" data-cat="focus">
+                      <span class="rms-mix-art rms-g2">OXIDIZED<br/>WAVES</span>
+                      <strong>Oxidized Waves</strong>
+                    </button>
+                    <button type="button" class="rms-mix-tile" data-track-idx="2" data-cat="focus">
+                      <span class="rms-mix-art rms-g4">FOCUS<br/>FLOW</span>
+                      <strong>Focus Flow</strong>
+                    </button>
+                  </div>
                 </div>
 
-                <div class="rms-quick-tracks" id="simQuickGrid">
-                  <button type="button" class="rms-quick-btn is-playing" data-track-idx="0" data-cat="music">
-                    <span class="rms-q-art rms-g3">01</span><span>Oxidized Signal</span>
-                  </button>
-                  <button type="button" class="rms-quick-btn" data-track-idx="1" data-cat="focus">
-                    <span class="rms-q-art rms-g2">SW</span><span>Sub-Zero Latency</span>
-                  </button>
-                  <button type="button" class="rms-quick-btn" data-track-idx="2" data-cat="focus">
-                    <span class="rms-q-art rms-g4">DF</span><span>Night Shift Compiler</span>
-                  </button>
-                  <button type="button" class="rms-quick-btn" data-track-idx="3" data-cat="music">
-                    <span class="rms-q-art rms-g5">LF</span><span>Copperline Keys</span>
-                  </button>
-                </div>
-
-                <div class="rms-pane-label" style="margin-top: 0.9rem;">Made For Demo</div>
-                <div class="rms-mix-cards" id="simMixGrid">
-                  <button type="button" class="rms-mix-tile" data-track-idx="0" data-cat="music">
-                    <span class="rms-mix-art rms-g5">DISCOVER<br/>WEEKLY</span>
-                    <strong>Discover Weekly</strong>
-                  </button>
-                  <button type="button" class="rms-mix-tile" data-track-idx="1" data-cat="focus">
-                    <span class="rms-mix-art rms-g2">OXIDIZED<br/>WAVES</span>
-                    <strong>Oxidized Waves</strong>
-                  </button>
-                  <button type="button" class="rms-mix-tile" data-track-idx="2" data-cat="focus">
-                    <span class="rms-mix-art rms-g4">FOCUS<br/>FLOW</span>
-                    <strong>Focus Flow</strong>
-                  </button>
+                <div id="simEntityView" class="is-hidden">
+                  <div class="rms-entity-hero">
+                    <div class="rms-entity-cover rms-g1" id="simEntityCover">LS</div>
+                    <div class="rms-entity-col">
+                      <div class="rms-entity-meta">
+                        <span class="rms-entity-kicker" id="simEntityKicker">Playlist</span>
+                        <h3 id="simEntityTitle">Liked Songs</h3>
+                        <small id="simEntityStats">Demo User • 128 songs • Monochrome 12-Col Layout</small>
+                      </div>
+                      <div class="rms-entity-actions">
+                        <button type="button" class="rms-act-play" id="simEntityPlayBtn" aria-label="Play playlist">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                        </button>
+                        <button type="button" class="rms-act-pill">Shuffle</button>
+                        <button type="button" class="rms-act-pill">Download</button>
+                        <button type="button" class="rms-act-pill" id="simBackHomeBtn">Home</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="rms-entity-rows" id="simEntityRows"></div>
                 </div>
               </div>
 
@@ -625,7 +675,7 @@
               <div>
                 <span>Tag Stream</span>
                 <a href="https://github.com/yvs1n/rustmyspotify/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">
-                  <code class="tabular" id="releaseChecksumsLink">v0.2.4 • SHA256SUMS.txt</code>
+                  <code class="tabular" id="releaseChecksumsLink">v0.2.5 • SHA256SUMS.txt</code>
                 </a>
               </div>
             </div>
@@ -726,7 +776,7 @@
         <div class="brand-cell">
           <img class="brand-mark" src="assets/logo-rusted.svg" alt="" width="24" height="24" />
           <span class="brand-name">RustMySpotify</span>
-          <span class="version-pill tabular" data-latest-version>v0.2.4</span>
+          <span class="version-pill tabular" data-latest-version>v0.2.5</span>
         </div>
         <p class="footer-note">Built by <a href="https://yassinr.me" target="_blank" rel="noopener noreferrer" style="text-decoration: underline; text-underline-offset: 3px; color: var(--ink-secondary);">yassinr.me</a> under MIT. Not affiliated with Spotify AB.</p>
       </div>
