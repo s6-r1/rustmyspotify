@@ -17,6 +17,8 @@ use updater::StagedUpdate;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
+#[cfg(not(target_os = "macos"))]
+use tao::dpi::LogicalPosition;
 use tao::dpi::{LogicalSize, PhysicalPosition};
 #[cfg(not(target_os = "macos"))]
 use tao::dpi::PhysicalSize;
@@ -27,6 +29,8 @@ use tao::window::{Theme as TaoTheme, WindowBuilder};
 use tray_icon::menu::AboutMetadata;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+#[cfg(not(target_os = "macos"))]
+use wry::Rect;
 use wry::{
     NewWindowResponse, PageLoadEvent, PermissionKind, PermissionResponse, WebContext,
     WebViewBuilder,
@@ -34,6 +38,13 @@ use wry::{
 
 #[cfg(target_os = "macos")]
 use tao::platform::macos::{WindowBuilderExtMacOS, WindowExtMacOS};
+
+#[cfg(target_os = "linux")]
+use gtk::prelude::*;
+#[cfg(target_os = "linux")]
+use tao::platform::unix::WindowExtUnix;
+#[cfg(target_os = "linux")]
+use wry::WebViewBuilderExtUnix;
 
 #[cfg(target_os = "windows")]
 use tao::platform::windows::{EventLoopBuilderExtWindows, WindowExtWindows};
@@ -44,6 +55,35 @@ use wry::{
 };
 
 const FEEDBACK_ISSUE_URL: &str = "https://github.com/yvs1n/rustmyspotify/issues/new?template=feature_request.yml&title=%5BFeature%5D%3A+";
+#[cfg(not(target_os = "macos"))]
+const TITLEBAR_HEIGHT: u32 = 38;
+
+#[cfg(not(target_os = "macos"))]
+fn titlebar_bounds(logical_w: u32) -> Rect {
+    Rect {
+        position: LogicalPosition::new(0, 0).into(),
+        size: LogicalSize::new(logical_w.max(1), TITLEBAR_HEIGHT).into(),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn spotify_bounds(logical_w: u32, logical_h: u32) -> Rect {
+    Rect {
+        position: LogicalPosition::new(0, TITLEBAR_HEIGHT as i32).into(),
+        size: LogicalSize::new(logical_w.max(1), logical_h.saturating_sub(TITLEBAR_HEIGHT).max(1))
+            .into(),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn js_quote(s: &str) -> String {
+    let escaped = s
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', " ")
+        .replace('\r', "");
+    format!("\"{escaped}\"")
+}
 
 #[derive(Debug)]
 enum UserEvent {
@@ -70,6 +110,8 @@ fn main() {
     platform::set_app_user_model_id();
 
     let enable_devtools = std::env::args().any(|arg| arg == "--devtools");
+    #[cfg(target_os = "windows")]
+    let enable_cdp = std::env::args().any(|arg| arg == "--cdp");
 
     let data_dir = state::app_data_dir();
     let profile_dir = data_dir.join("profile");
@@ -164,6 +206,57 @@ fn main() {
 
     let mut web_context = WebContext::new(Some(profile_dir));
 
+    #[cfg(target_os = "linux")]
+    let gtk_fixed = {
+        let fixed = gtk::Fixed::new();
+        if let Some(vbox) = window.default_vbox() {
+            vbox.pack_start(&fixed, true, true, 0);
+            fixed.show_all();
+        }
+        fixed
+    };
+
+    #[cfg(not(target_os = "macos"))]
+    let init_logical = window.inner_size().to_logical::<u32>(window.scale_factor());
+
+    #[cfg(not(target_os = "macos"))]
+    let mut bar_web_context = WebContext::new(Some(data_dir.join("bar-profile")));
+
+    #[cfg(not(target_os = "macos"))]
+    let titlebar_webview = {
+        let bar_ipc_proxy = event_loop.create_proxy();
+        let mut bar_builder = WebViewBuilder::new_with_web_context(&mut bar_web_context)
+            .with_background_color((12, 12, 14, 255))
+            .with_devtools(enable_devtools)
+            .with_hotkeys_zoom(false)
+            .with_bounds(titlebar_bounds(init_logical.width))
+            .with_html(scripts::TITLEBAR_HTML)
+            .with_ipc_handler(move |req| {
+                let _ = bar_ipc_proxy.send_event(UserEvent::IpcMessage(req.body().to_string()));
+            });
+        #[cfg(target_os = "windows")]
+        {
+            bar_builder = bar_builder
+                .with_theme(WryTheme::Dark)
+                .with_browser_accelerator_keys(enable_devtools)
+                .with_default_context_menus(enable_devtools);
+        }
+        #[cfg(target_os = "windows")]
+        let bar = bar_builder
+            .build_as_child(&window)
+            .expect("Failed to initialize separated titlebar WebView2");
+        #[cfg(target_os = "linux")]
+        let bar = bar_builder
+            .build_gtk(&gtk_fixed)
+            .expect("Failed to initialize separated titlebar WebKitGTK");
+        bar
+    };
+
+    #[cfg(not(target_os = "macos"))]
+    let spotify_init_script = format!("window.__rmsSeparateBar = true;\n{}", scripts::INIT_SCRIPT);
+    #[cfg(target_os = "macos")]
+    let spotify_init_script = scripts::INIT_SCRIPT.to_string();
+
     let title_proxy = event_loop.create_proxy();
     let load_proxy = event_loop.create_proxy();
     let ipc_proxy = event_loop.create_proxy();
@@ -176,7 +269,7 @@ fn main() {
         .with_back_forward_navigation_gestures(cfg!(target_os = "macos"))
         .with_general_autofill_enabled(false)
         .with_clipboard(true)
-        .with_initialization_script(scripts::INIT_SCRIPT)
+        .with_initialization_script(&spotify_init_script)
         .with_permission_handler(|kind| match kind {
             PermissionKind::Autoplay
             | PermissionKind::MediaKeySystemAccess
@@ -222,27 +315,46 @@ fn main() {
 
     #[cfg(target_os = "windows")]
     {
+        let mut browser_args = String::from(
+            "--autoplay-policy=no-user-gesture-required \
+             --disable-background-timer-throttling \
+             --disable-backgrounding-occluded-windows \
+             --disable-renderer-backgrounding \
+             --disable-domain-reliability \
+             --no-pings \
+             --disk-cache-size=67108864 \
+             --disable-features=msWebOOUI,msPdfOOUI,Translate \
+             --enable-gpu-rasterization",
+        );
+        if enable_cdp {
+            browser_args.push_str(" --remote-debugging-port=9230");
+        }
         webview_builder = webview_builder
             .with_theme(WryTheme::Dark)
             .with_scroll_bar_style(ScrollBarStyle::FluentOverlay)
             .with_browser_accelerator_keys(enable_devtools)
             .with_default_context_menus(enable_devtools)
-            .with_additional_browser_args(
-                "--autoplay-policy=no-user-gesture-required \
-                 --disable-background-timer-throttling \
-                 --disable-backgrounding-occluded-windows \
-                 --disable-renderer-backgrounding \
-                 --disable-domain-reliability \
-                 --no-pings \
-                 --disk-cache-size=67108864 \
-                 --disable-features=msWebOOUI,msPdfOOUI,Translate \
-                 --enable-gpu-rasterization",
-            );
+            .with_additional_browser_args(&browser_args);
     }
 
+    #[cfg(not(target_os = "macos"))]
+    {
+        webview_builder =
+            webview_builder.with_bounds(spotify_bounds(init_logical.width, init_logical.height));
+    }
+
+    #[cfg(target_os = "macos")]
     let webview = webview_builder
         .build(&window)
+        .expect("Failed to initialize embedded WebKit");
+    #[cfg(target_os = "windows")]
+    let webview = webview_builder
+        .build_as_child(&window)
         .expect("Failed to initialize embedded WebView2");
+    #[cfg(target_os = "linux")]
+    let webview = webview_builder
+        .build_gtk(&gtk_fixed)
+        .expect("Failed to initialize embedded WebKitGTK");
 
     #[cfg(target_os = "macos")]
     let native_np_bar = {
@@ -400,12 +512,20 @@ fn main() {
     let mut spotdl_available = platform::is_spotdl_installed();
     let mut account_tier = String::from("unknown");
     let mut manual_shield_override = false;
+    #[cfg(not(target_os = "macos"))]
+    let mut current_title = String::from("RustMySpotify");
+    #[cfg(not(target_os = "macos"))]
+    let mut last_dl_ready = false;
     let update_proxy = event_loop.create_proxy();
 
     spawn_update_check(update_proxy.clone(), true);
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
+        #[cfg(not(target_os = "macos"))]
+        let titlebar_opt: Option<&wry::WebView> = Some(&titlebar_webview);
+        #[cfg(target_os = "macos")]
+        let titlebar_opt: Option<&wry::WebView> = None;
 
         match event {
             Event::WindowEvent {
@@ -423,9 +543,15 @@ fn main() {
                 *control_flow = ControlFlow::Exit;
             }
             Event::WindowEvent {
-                event: WindowEvent::Resized(_),
+                event: WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. },
                 ..
             } => {
+                #[cfg(not(target_os = "macos"))]
+                {
+                    let logical = window.inner_size().to_logical::<u32>(window.scale_factor());
+                    let _ = titlebar_webview.set_bounds(titlebar_bounds(logical.width));
+                    let _ = webview.set_bounds(spotify_bounds(logical.width, logical.height));
+                }
                 #[cfg(target_os = "macos")]
                 if let Some(ref b) = native_np_bar {
                     let logical = window.inner_size().to_logical::<f64>(window.scale_factor());
@@ -440,8 +566,9 @@ fn main() {
                     };
                     let _ = webview.set_memory_usage_level(level);
                 }
-                sync_webview_state(
+                sync_all_views(
                     &webview,
+                    titlebar_opt,
                     shield_enabled.get(),
                     blocked_count.get(),
                     &settings,
@@ -465,6 +592,14 @@ fn main() {
                         clean
                     };
                     window.set_title(display_title);
+                    #[cfg(not(target_os = "macos"))]
+                    {
+                        current_title = display_title.to_string();
+                        let _ = titlebar_webview.evaluate_script(&format!(
+                            "window.__rmsBarTitle?.({});",
+                            js_quote(display_title)
+                        ));
+                    }
                     if let Some(ref tray) = tray_icon {
                         let _ = tray.set_tooltip(Some(display_title));
                     }
@@ -482,8 +617,9 @@ fn main() {
                             let _ = webview.evaluate_script(&scripts::build_cosmetic_css_script(&css));
                         }
                     }
-                    sync_webview_state(
+                    sync_all_views(
                         &webview,
+                        titlebar_opt,
                         shield_enabled.get(),
                         blocked_count.get(),
                         &settings,
@@ -497,8 +633,9 @@ fn main() {
                 UserEvent::BlockedIncremented => {
                     let count = blocked_count.get();
                     item_shield.set_text(format_shield_menu_label(shield_enabled.get(), count));
-                    sync_webview_state(
+                    sync_all_views(
                         &webview,
+                        titlebar_opt,
                         shield_enabled.get(),
                         count,
                         &settings,
@@ -512,8 +649,9 @@ fn main() {
                     item_update.set_text(format!("Restart & Update to v{}", update.version));
                     let ver = update.version.clone();
                     staged_update = Some(update);
-                    sync_webview_state(
+                    sync_all_views(
                         &webview,
+                        titlebar_opt,
                         shield_enabled.get(),
                         blocked_count.get(),
                         &settings,
@@ -522,23 +660,53 @@ fn main() {
                         spotdl_available,
                         &account_tier,
                     );
-                    let _ = webview.evaluate_script(&scripts::build_toast_script(&format!(
-                        "Update v{ver} ready"
-                    )));
+                    send_toast(&webview, titlebar_opt, &format!("Update v{ver} ready"));
                 }
                 UserEvent::UpdateCheckedNone => {
-                    let _ = webview.evaluate_script(&scripts::build_toast_script(&format!(
-                        "Up to date (v{})",
-                        updater::CURRENT_VERSION
-                    )));
+                    send_toast(
+                        &webview,
+                        titlebar_opt,
+                        &format!("Up to date (v{})", updater::CURRENT_VERSION),
+                    );
                 }
                 UserEvent::IpcMessage(msg) => {
                     if msg == "retry" {
                         let _ = webview.load_url(scripts::SPOTIFY_URL);
+                    } else if msg == "bar:ready" {
+                        #[cfg(not(target_os = "macos"))]
+                        {
+                            sync_webview_state(
+                                &titlebar_webview,
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                &settings,
+                                window.is_maximized(),
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                                spotdl_available,
+                                &account_tier,
+                            );
+                            let _ = titlebar_webview.evaluate_script(&format!(
+                                "window.__rmsSync?.({{canDownload:{last_dl_ready}}});window.__rmsBarTitle?.({});",
+                                js_quote(&current_title)
+                            ));
+                        }
+                    } else if msg == "bar:toggle_vol" {
+                        let _ = webview.evaluate_script("window.__rmsToggleBarPopover?.();");
+                    } else if msg == "bar:dl_click" {
+                        let _ = webview.evaluate_script("window.__rmsTriggerBarDownload?.();");
+                    } else if msg == "dl:ready:1" || msg == "dl:ready:0" {
+                        #[cfg(not(target_os = "macos"))]
+                        {
+                            last_dl_ready = msg == "dl:ready:1";
+                            let _ = titlebar_webview.evaluate_script(&format!(
+                                "window.__rmsSync?.({{canDownload:{last_dl_ready}}});"
+                            ));
+                        }
                     } else if msg == "ui:ready" {
                         spotdl_available = platform::is_spotdl_installed();
-                        sync_webview_state(
+                        sync_all_views(
                             &webview,
+                            titlebar_opt,
                             shield_enabled.get(),
                             blocked_count.get(),
                             &settings,
@@ -555,8 +723,9 @@ fn main() {
                             b.set_visible(settings.redesign_enabled);
                         }
                         item_layout.set_text(format_layout_menu_label(settings.redesign_enabled));
-                        sync_webview_state(
+                        sync_all_views(
                             &webview,
+                            titlebar_opt,
                             shield_enabled.get(),
                             blocked_count.get(),
                             &settings,
@@ -565,13 +734,15 @@ fn main() {
                             spotdl_available,
                             &account_tier,
                         );
-                        let _ = webview.evaluate_script(&scripts::build_toast_script(
+                        send_toast(
+                            &webview,
+                            titlebar_opt,
                             if settings.redesign_enabled {
                                 "Fusion UI enabled"
                             } else {
                                 "Default Spotify UI restored"
                             },
-                        ));
+                        );
                     } else if msg == "update:apply" {
                         if let Some(ref update) = staged_update
                             && updater::apply_staged_update(&update.staged_path, true)
@@ -597,8 +768,9 @@ fn main() {
                         let count = blocked_count.get().saturating_add(1);
                         blocked_count.set(count);
                         item_shield.set_text(format_shield_menu_label(shield_enabled.get(), count));
-                        sync_webview_state(
+                        sync_all_views(
                             &webview,
+                            titlebar_opt,
                             shield_enabled.get(),
                             count,
                             &settings,
@@ -610,8 +782,9 @@ fn main() {
                     } else if msg == "win:maximize" {
                         let next_max = !window.is_maximized();
                         window.set_maximized(next_max);
-                        sync_webview_state(
+                        sync_all_views(
                             &webview,
+                            titlebar_opt,
                             shield_enabled.get(),
                             blocked_count.get(),
                             &settings,
@@ -638,19 +811,13 @@ fn main() {
                                 settings.download_dir = Some(folder.clone());
                                 settings.save(&app_cfg_path);
                                 if platform::launch_spotdl_in_cmd(&clean_url, &folder) {
-                                    let _ = webview.evaluate_script(&scripts::build_toast_script(
-                                        "Started spotdl in cmd",
-                                    ));
+                                    send_toast(&webview, titlebar_opt, "Started spotdl in cmd");
                                 } else {
-                                    let _ = webview.evaluate_script(&scripts::build_toast_script(
-                                        "Failed to launch cmd",
-                                    ));
+                                    send_toast(&webview, titlebar_opt, "Failed to launch cmd");
                                 }
                             }
                         } else {
-                            let _ = webview.evaluate_script(&scripts::build_toast_script(
-                                "Open a song, playlist, or album first",
-                            ));
+                            send_toast(&webview, titlebar_opt, "Open a song, playlist, or album first");
                         }
                     } else if msg == "state:playing" {
                         is_playing = true;
@@ -673,13 +840,15 @@ fn main() {
                             let _ = webview.evaluate_script(&format!(
                                 "window.__rmsAfterScreenshot?.({captured});"
                             ));
-                            let _ = webview.evaluate_script(&scripts::build_toast_script(
+                            send_toast(
+                                &webview,
+                                titlebar_opt,
                                 if captured {
                                     "GitHub opened • Screenshot copied (paste Ctrl+V)"
                                 } else {
                                     "Opened GitHub issue template"
                                 },
-                            ));
+                            );
                         }
                     } else if let Some(issue_url) = msg.strip_prefix("feedback_open:") {
                         if issue_url.starts_with("https://github.com/yvs1n/rustmyspotify/issues/new") {
@@ -688,8 +857,9 @@ fn main() {
                     } else if msg == "spotdl:disable" {
                         settings.spotdl_enabled = false;
                         settings.save(&app_cfg_path);
-                        sync_webview_state(
+                        sync_all_views(
                             &webview,
+                            titlebar_opt,
                             shield_enabled.get(),
                             blocked_count.get(),
                             &settings,
@@ -698,15 +868,14 @@ fn main() {
                             spotdl_available,
                             &account_tier,
                         );
-                        let _ = webview.evaluate_script(&scripts::build_toast_script(
-                            "Downloads disabled",
-                        ));
+                        send_toast(&webview, titlebar_opt, "Downloads disabled");
                     } else if msg == "spotdl:toggle" {
                         settings.spotdl_enabled = !settings.spotdl_enabled;
                         spotdl_available = platform::is_spotdl_installed();
                         settings.save(&app_cfg_path);
-                        sync_webview_state(
+                        sync_all_views(
                             &webview,
+                            titlebar_opt,
                             shield_enabled.get(),
                             blocked_count.get(),
                             &settings,
@@ -715,19 +884,22 @@ fn main() {
                             spotdl_available,
                             &account_tier,
                         );
-                        let _ = webview.evaluate_script(&scripts::build_toast_script(
+                        send_toast(
+                            &webview,
+                            titlebar_opt,
                             if settings.spotdl_enabled {
                                 "Downloads enabled"
                             } else {
                                 "Downloads disabled"
                             },
-                        ));
+                        );
                     } else if msg == "account:premium" || msg == "account:free" {
                         account_tier = msg.strip_prefix("account:").unwrap_or("unknown").to_string();
                         let desired_shield = account_tier == "free";
                         if !manual_shield_override && shield_enabled.get() != desired_shield {
                             set_shield_enabled(
                                 &webview,
+                                titlebar_opt,
                                 &adblock.borrow(),
                                 &shield_enabled,
                                 &blocked_count,
@@ -741,16 +913,19 @@ fn main() {
                                 &account_tier,
                                 desired_shield,
                             );
-                            let _ = webview.evaluate_script(&scripts::build_toast_script(
+                            send_toast(
+                                &webview,
+                                titlebar_opt,
                                 if desired_shield {
                                     "Spotify Free — Ad Shield on"
                                 } else {
                                     "Spotify Premium — Ad Shield off"
                                 },
-                            ));
+                            );
                         } else {
-                            sync_webview_state(
+                            sync_all_views(
                                 &webview,
+                                titlebar_opt,
                                 shield_enabled.get(),
                                 blocked_count.get(),
                                 &settings,
@@ -765,6 +940,7 @@ fn main() {
                         let next = !shield_enabled.get();
                         set_shield_enabled(
                             &webview,
+                            titlebar_opt,
                             &adblock.borrow(),
                             &shield_enabled,
                             &blocked_count,
@@ -786,6 +962,7 @@ fn main() {
                         }
                         apply_and_sync_volume(
                             &webview,
+                            titlebar_opt,
                             &mut settings,
                             &app_cfg_path,
                             shield_enabled.get(),
@@ -811,6 +988,7 @@ fn main() {
                             }
                             apply_and_sync_volume(
                                 &webview,
+                                titlebar_opt,
                                 &mut settings,
                                 &app_cfg_path,
                                 shield_enabled.get(),
@@ -838,6 +1016,7 @@ fn main() {
                             }
                             apply_and_sync_volume(
                                 &webview,
+                                titlebar_opt,
                                 &mut settings,
                                 &app_cfg_path,
                                 shield_enabled.get(),
@@ -871,7 +1050,7 @@ fn main() {
                             b.toggle_settings_panel();
                         }
                     } else if let Some(toast_msg) = msg.strip_prefix("toast:") {
-                        let _ = webview.evaluate_script(&scripts::build_toast_script(toast_msg));
+                        send_toast(&webview, titlebar_opt, toast_msg);
                     } else if let Some(np_payload) = msg.strip_prefix("np:") {
                         #[cfg(target_os = "macos")]
                         if let Some(ref b) = native_np_bar {
@@ -1043,6 +1222,7 @@ fn main() {
                         ));
                         apply_and_sync_volume(
                             &webview,
+                            titlebar_opt,
                             &mut settings,
                             &app_cfg_path,
                             shield_enabled.get(),
@@ -1071,6 +1251,7 @@ fn main() {
                         ));
                         apply_and_sync_volume(
                             &webview,
+                            titlebar_opt,
                             &mut settings,
                             &app_cfg_path,
                             shield_enabled.get(),
@@ -1103,6 +1284,7 @@ fn main() {
                         }
                         apply_and_sync_volume(
                             &webview,
+                            titlebar_opt,
                             &mut settings,
                             &app_cfg_path,
                             shield_enabled.get(),
@@ -1121,6 +1303,7 @@ fn main() {
                         settings.app_muted = !settings.app_muted;
                         apply_and_sync_volume(
                             &webview,
+                            titlebar_opt,
                             &mut settings,
                             &app_cfg_path,
                             shield_enabled.get(),
@@ -1140,6 +1323,7 @@ fn main() {
                         settings.app_muted = false;
                         apply_and_sync_volume(
                             &webview,
+                            titlebar_opt,
                             &mut settings,
                             &app_cfg_path,
                             shield_enabled.get(),
@@ -1181,6 +1365,7 @@ fn main() {
                         settings.app_muted = !settings.app_muted;
                         apply_and_sync_volume(
                             &webview,
+                            titlebar_opt,
                             &mut settings,
                             &app_cfg_path,
                             shield_enabled.get(),
@@ -1214,6 +1399,7 @@ fn main() {
                         settings.app_muted = false;
                         apply_and_sync_volume(
                             &webview,
+                            titlebar_opt,
                             &mut settings,
                             &app_cfg_path,
                             shield_enabled.get(),
@@ -1232,6 +1418,7 @@ fn main() {
                         let next = !shield_enabled.get();
                         set_shield_enabled(
                             &webview,
+                            titlebar_opt,
                             &adblock.borrow(),
                             &shield_enabled,
                             &blocked_count,
@@ -1249,8 +1436,9 @@ fn main() {
                         settings.redesign_enabled = !settings.redesign_enabled;
                         settings.save(&app_cfg_path);
                         item_layout.set_text(format_layout_menu_label(settings.redesign_enabled));
-                        sync_webview_state(
+                        sync_all_views(
                             &webview,
+                            titlebar_opt,
                             shield_enabled.get(),
                             blocked_count.get(),
                             &settings,
@@ -1548,6 +1736,7 @@ fn map_resource_context(
 #[allow(clippy::too_many_arguments)]
 fn set_shield_enabled(
     webview: &wry::WebView,
+    bar: Option<&wry::WebView>,
     adblock: &AdblockEngine,
     shield_enabled: &Cell<bool>,
     blocked_count: &Cell<u64>,
@@ -1573,8 +1762,9 @@ fn set_shield_enabled(
         String::new()
     };
     let _ = webview.evaluate_script(&scripts::build_cosmetic_css_script(&css));
-    sync_webview_state(
+    sync_all_views(
         webview,
+        bar,
         next,
         blocked_count.get(),
         settings,
@@ -1583,6 +1773,47 @@ fn set_shield_enabled(
         spotdl_available,
         account_tier,
     );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sync_all_views(
+    webview: &wry::WebView,
+    bar: Option<&wry::WebView>,
+    shield: bool,
+    blocked: u64,
+    settings: &AppSettings,
+    maximized: bool,
+    update_ver: Option<&str>,
+    spotdl_available: bool,
+    account_tier: &str,
+) {
+    sync_webview_state(
+        webview,
+        shield,
+        blocked,
+        settings,
+        maximized,
+        update_ver,
+        spotdl_available,
+        account_tier,
+    );
+    if let Some(b) = bar {
+        sync_webview_state(
+            b,
+            shield,
+            blocked,
+            settings,
+            maximized,
+            update_ver,
+            spotdl_available,
+            account_tier,
+        );
+    }
+}
+
+fn send_toast(webview: &wry::WebView, bar: Option<&wry::WebView>, msg: &str) {
+    let target = bar.unwrap_or(webview);
+    let _ = target.evaluate_script(&scripts::build_toast_script(msg));
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1613,6 +1844,7 @@ fn sync_webview_state(
 #[allow(clippy::too_many_arguments)]
 fn apply_and_sync_volume(
     webview: &wry::WebView,
+    bar: Option<&wry::WebView>,
     settings: &mut AppSettings,
     cfg_path: &std::path::Path,
     shield: bool,
@@ -1629,8 +1861,8 @@ fn apply_and_sync_volume(
     platform::apply_app_volume(settings.app_volume, settings.app_muted);
     settings.save(cfg_path);
 
-    if let Some(bar) = taskbar_bar.as_mut() {
-        bar.update_state(is_playing, settings.app_volume, settings.app_muted);
+    if let Some(tbar) = taskbar_bar.as_mut() {
+        tbar.update_state(is_playing, settings.app_volume, settings.app_muted);
     }
 
     vol_submenu.set_text(format_volume_menu_label(
@@ -1642,8 +1874,9 @@ fn apply_and_sync_volume(
     } else {
         "Mute App"
     });
-    sync_webview_state(
+    sync_all_views(
         webview,
+        bar,
         shield,
         blocked,
         settings,
