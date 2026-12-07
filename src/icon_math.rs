@@ -56,39 +56,72 @@ pub fn generate_app_icon_rgba(size: u32) -> Vec<u8> {
 }
 
 fn sample_rusted_spotify_surface(x: f32, y: f32, dist: f32) -> (f32, f32, f32) {
-    // Deep brushed obsidian-graphite base (#2A2523 -> #161414)
-    let t = ((y + 0.92) / 1.84).clamp(0.0, 1.0);
-    let base_r = 44.0 * (1.0 - t) + 22.0 * t;
-    let base_g = 38.0 * (1.0 - t) + 20.0 * t;
-    let base_b = 36.0 * (1.0 - t) + 20.0 * t;
+    // Radial obsidian metal disc matching logo-rusted.svg (#322b28 highlight -> #161313)
+    let hl_dist = ((x + 0.30).powi(2) + (y + 0.44).powi(2)).sqrt();
+    let rad_t = (hl_dist / 1.45).clamp(0.0, 1.0);
+    let mut r = 50.0 * (1.0 - rad_t) + 21.0 * rad_t;
+    let mut g = 43.0 * (1.0 - rad_t) + 18.0 * rad_t;
+    let mut b = 40.0 * (1.0 - rad_t) + 18.0 * rad_t;
 
-    // Warm oxidized copper-bronze patina along outer bezel & brushed diagonal sweep
-    let edge_bias = ((dist - 0.50) / 0.42).clamp(0.0, 1.0);
-    let rim_ring = ((dist - 0.82) / 0.10).clamp(0.0, 1.0);
-    let bloom1 = (-((x + 0.52).powi(2) + (y + 0.46).powi(2)) * 3.6).exp();
-    let bloom2 = (-((x - 0.56).powi(2) + (y - 0.50).powi(2)) * 4.2).exp();
-    let noise_macro = fbm(x * 3.4 + 1.7, y * 3.4 + 5.2);
-    let noise_micro = fbm(x * 11.0 - 2.3, y * 11.0 + 0.9);
+    // Smooth curved bronze patina crescents (intersecting circles matching logo-rusted.svg, zero boxy edges)
+    let arc_tl = ((x + 0.56).powi(2) + (y + 0.50).powi(2) < 0.62f32.powi(2))
+        && ((x - 0.18).powi(2) + (y - 0.26).powi(2) > 0.86f32.powi(2));
+    let arc_br = ((x - 0.56).powi(2) + (y - 0.50).powi(2) < 0.60f32.powi(2))
+        && ((x + 0.16).powi(2) + (y + 0.22).powi(2) > 0.84f32.powi(2));
+    let arc_bl = ((x + 0.28).powi(2) + (y - 0.86).powi(2) < 0.42f32.powi(2))
+        && ((x - 0.05).powi(2) + (y - 0.10).powi(2) > 0.82f32.powi(2));
 
-    let copper_field =
-        edge_bias * 0.58 + bloom1 * 0.52 + bloom2 * 0.44 + noise_macro * 0.42 + noise_micro * 0.16;
-    let copper_blend = ((copper_field - 0.62) * 3.2).clamp(0.0, 1.0).max(rim_ring * 0.72);
+    if arc_tl {
+        let k = ((-x - y) * 0.45 + 0.25).clamp(0.25, 0.72);
+        r = r * (1.0 - k) + 158.0 * k;
+        g = g * (1.0 - k) + 92.0 * k;
+        b = b * (1.0 - k) + 52.0 * k;
+    } else if arc_br {
+        let k = ((x + y) * 0.45 + 0.22).clamp(0.22, 0.68);
+        r = r * (1.0 - k) + 178.0 * k;
+        g = g * (1.0 - k) + 106.0 * k;
+        b = b * (1.0 - k) + 60.0 * k;
+    } else if arc_bl {
+        let k = 0.28;
+        r = r * (1.0 - k) + 112.0 * k;
+        g = g * (1.0 - k) + 62.0 * k;
+        b = b * (1.0 - k) + 34.0 * k;
+    }
 
-    // Warm satin bronze / amber-copper palette (#6E3E22 -> #A96136 -> #D18752)
-    let ox = (noise_macro * 0.65 + noise_micro * 0.35).clamp(0.0, 1.0);
-    let (rust_r, rust_g, rust_b) = if ox < 0.45 {
-        let k = ox / 0.45;
-        (110.0 + k * 59.0, 62.0 + k * 35.0, 34.0 + k * 20.0)
-    } else {
-        let k = (ox - 0.45) / 0.55;
-        (169.0 + k * 40.0, 97.0 + k * 38.0, 54.0 + k * 28.0)
-    };
+    // Fine brushed metal / patina micro-pits at SVG coordinates
+    let pits = [
+        (-0.60f32, -0.43f32, 0.022f32),
+        (-0.54f32, -0.50f32, 0.015f32),
+        (0.59f32, 0.33f32, 0.024f32),
+        (0.65f32, 0.23f32, 0.016f32),
+    ];
+    for (px, py, pr) in pits {
+        if (x - px).powi(2) + (y - py).powi(2) <= pr * pr {
+            r = r * 0.74 + 201.0 * 0.26;
+            g = g * 0.74 + 126.0 * 0.26;
+            b = b * 0.74 + 74.0 * 0.26;
+        }
+    }
 
-    // Subtle specular top-left rim catchlight for crisp edge definition on dark taskbars
-    let spec = ((-((x + 0.42).powi(2) + (y + 0.48).powi(2)) * 3.2).exp()) * rim_ring * 24.0;
-    let r = base_r * (1.0 - copper_blend) + rust_r * copper_blend + spec;
-    let g = base_g * (1.0 - copper_blend) + rust_g * copper_blend + spec * 0.85;
-    let b = base_b * (1.0 - copper_blend) + rust_b * copper_blend + spec * 0.70;
+    // Drop-shadow halo directly beneath soundwaves (matches SVG waveCrisp filter)
+    if is_in_sound_wave(x, y - 0.024) {
+        r *= 0.45;
+        g *= 0.45;
+        b *= 0.45;
+    }
+
+    // Crisp satin-copper outer bevel ring (sharp at 16px..256px)
+    if dist >= 0.865 {
+        let sheen = (0.5 - 0.35 * (x + y)).clamp(0.0, 1.0);
+        let rim_r = 110.0 + sheen * 106.0;
+        let rim_g = 62.0 + sheen * 84.0;
+        let rim_b = 34.0 + sheen * 58.0;
+        let bevel_k = ((dist - 0.865) / 0.025).clamp(0.0, 1.0);
+        r = r * (1.0 - bevel_k) + rim_r * bevel_k;
+        g = g * (1.0 - bevel_k) + rim_g * bevel_k;
+        b = b * (1.0 - bevel_k) + rim_b * bevel_k;
+    }
+
     (r, g, b)
 }
 

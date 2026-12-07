@@ -74,7 +74,7 @@
   };
 
   let activeOs = detectOs();
-  let latestTag = 'v0.2.6';
+  let latestTag = 'v0.2.7';
   let liveUrls = {};
 
   function detectOs() {
@@ -255,7 +255,7 @@
     });
     document.getElementById('simBackHomeBtn')?.addEventListener('click', () => showSimView('home'));
     document.getElementById('simEntityPlayBtn')?.addEventListener('click', () => { isPlaying = true; syncTrackUi(); });
-    document.getElementById('simSideBugBtn')?.addEventListener('click', () => showPopover('GitHub Bug Template', '<div>Opens GitHub Bug issue prefilled with OS, v0.2.6 info & optional screenshot.</div>'));
+    document.getElementById('simSideBugBtn')?.addEventListener('click', () => showPopover('GitHub Bug Template', '<div>Opens GitHub Bug issue prefilled with OS, v0.2.7 info & optional screenshot.</div>'));
     document.getElementById('simSideFbBtn')?.addEventListener('click', () => showPopover('GitHub Feedback Template', '<div>Opens GitHub Feature Request template directly from the sidebar.</div>'));
     applySimTheme('fusion');
     const simPlayBtn = document.getElementById('simPlayBtn');

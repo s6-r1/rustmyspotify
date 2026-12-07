@@ -19,7 +19,8 @@ mod imp {
     use std::path::{Path, PathBuf};
     use std::sync::OnceLock;
     use windows::Win32::Foundation::{
-        CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WPARAM,
+        CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT,
+        PROPERTYKEY, WPARAM,
     };
     use windows::Win32::Graphics::Dwm::{
         DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
@@ -29,6 +30,7 @@ mod imp {
         IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume,
         MMDeviceEnumerator, eMultimedia, eRender,
     };
+    use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
     use windows::Win32::System::Com::{
         CLSCTX_ALL, CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree,
     };
@@ -36,19 +38,27 @@ mod imp {
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
         TH32CS_SNAPPROCESS,
     };
+    use windows::Win32::System::Registry::{
+        HKEY_CURRENT_USER, KEY_SET_VALUE, RegCloseKey, RegDeleteValueW, RegOpenKeyExW,
+    };
     use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcessId};
+    use windows::Win32::UI::Shell::PropertiesSystem::{
+        IPropertyStore, SHGetPropertyStoreForWindow,
+    };
     use windows::Win32::UI::Shell::{
         FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog,
-        IShellItem, ITaskbarList3, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
-        SetCurrentProcessExplicitAppUserModelID, ShellExecuteW, THB_FLAGS, THB_ICON, THB_TOOLTIP,
-        THBF_ENABLED, THBN_CLICKED, THUMBBUTTON, TaskbarList,
+        IShellItem, ITaskbarList3, SHChangeNotify, SHCNE_UPDATEITEM, SHCNF_PATHW,
+        SHCreateItemFromParsingName, SIGDN_FILESYSPATH, SetCurrentProcessExplicitAppUserModelID,
+        ShellExecuteW, THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_ENABLED, THBN_CLICKED, THUMBBUTTON,
+        TaskbarList,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallWindowProcW, CreateIcon, DestroyIcon, EnumWindows, GWLP_WNDPROC, GetPropW, HICON,
-        IsIconic, RegisterWindowMessageW, SW_RESTORE, SW_SHOW, SetForegroundWindow, SetPropW,
-        SetWindowLongPtrW, ShowWindow, WM_COMMAND, WNDPROC,
+        ICON_BIG, ICON_SMALL, IsIconic, RegisterWindowMessageW, SW_RESTORE, SW_SHOW, SendMessageW,
+        SetForegroundWindow, SetPropW, SetWindowLongPtrW, ShowWindow, WM_COMMAND, WM_SETICON,
+        WNDPROC,
     };
-    use windows::core::{BOOL, Interface, PCWSTR};
+    use windows::core::{BOOL, GUID, Interface, PCWSTR};
 
     const MUTEX_NAME: &str = "Local\\RustMySpotify_SingleInstance_v1";
     const WINDOW_PROP_NAME: &str = "RustMySpotify_MainWindow";
@@ -127,10 +137,71 @@ mod imp {
         }
     }
 
+    const APP_USER_MODEL_ID: &str = "RustMySpotify.Desktop";
+    const APP_DISPLAY_NAME: &str = "RustMySpotify";
+
+    const PKEY_APPUSERMODEL_RELAUNCH_COMMAND: PROPERTYKEY = PROPERTYKEY {
+        fmtid: GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3),
+        pid: 2,
+    };
+    const PKEY_APPUSERMODEL_RELAUNCH_ICON_RESOURCE: PROPERTYKEY = PROPERTYKEY {
+        fmtid: GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3),
+        pid: 3,
+    };
+    const PKEY_APPUSERMODEL_RELAUNCH_DISPLAY_NAME_RESOURCE: PROPERTYKEY = PROPERTYKEY {
+        fmtid: GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3),
+        pid: 4,
+    };
+    const PKEY_APPUSERMODEL_ID: PROPERTYKEY = PROPERTYKEY {
+        fmtid: GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3),
+        pid: 5,
+    };
+
     pub fn set_app_user_model_id() {
-        let app_id = to_wide("RustMySpotify.Desktop");
+        let app_id = to_wide(APP_USER_MODEL_ID);
         unsafe {
             let _ = SetCurrentProcessExplicitAppUserModelID(PCWSTR(app_id.as_ptr()));
+        }
+        invalidate_stale_mui_cache();
+    }
+
+    fn invalidate_stale_mui_cache() {
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let exe_str = exe.to_string_lossy();
+        let subkey = to_wide("Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache");
+        let friendly = to_wide(&format!("{exe_str}.FriendlyAppName"));
+        let company = to_wide(&format!("{exe_str}.ApplicationCompany"));
+        let exe_wide = to_wide(&exe_str);
+        unsafe {
+            let mut hkey = Default::default();
+            if RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(subkey.as_ptr()),
+                Some(0),
+                KEY_SET_VALUE,
+                &mut hkey,
+            )
+            .is_ok()
+            {
+                let _ = RegDeleteValueW(hkey, PCWSTR(friendly.as_ptr()));
+                let _ = RegDeleteValueW(hkey, PCWSTR(company.as_ptr()));
+                let _ = RegCloseKey(hkey);
+            }
+            SHChangeNotify(
+                SHCNE_UPDATEITEM,
+                SHCNF_PATHW,
+                Some(exe_wide.as_ptr() as *const core::ffi::c_void),
+                None,
+            );
+        }
+    }
+
+    fn set_prop_str(store: &IPropertyStore, key: &PROPERTYKEY, val: &str) {
+        let prop = PROPVARIANT::from(val);
+        unsafe {
+            let _ = store.SetValue(key, &prop);
         }
     }
 
@@ -139,6 +210,46 @@ mod imp {
         let prop = to_wide(WINDOW_PROP_NAME);
         unsafe {
             let _ = SetPropW(hwnd, PCWSTR(prop.as_ptr()), Some(HANDLE(1usize as _)));
+        }
+
+        // Bind Taskbar Jump List AppUserModelID + Relaunch Name & Icon directly on HWND
+        if let Ok(store) = unsafe { SHGetPropertyStoreForWindow::<IPropertyStore>(hwnd) } {
+            set_prop_str(&store, &PKEY_APPUSERMODEL_ID, APP_USER_MODEL_ID);
+            if let Ok(exe) = std::env::current_exe() {
+                let exe_str = exe.to_string_lossy();
+                set_prop_str(&store, &PKEY_APPUSERMODEL_RELAUNCH_COMMAND, &format!("\"{exe_str}\""));
+                set_prop_str(
+                    &store,
+                    &PKEY_APPUSERMODEL_RELAUNCH_ICON_RESOURCE,
+                    &format!("{exe_str},-1"),
+                );
+                set_prop_str(
+                    &store,
+                    &PKEY_APPUSERMODEL_RELAUNCH_DISPLAY_NAME_RESOURCE,
+                    &format!("@{exe_str},-101"),
+                );
+            } else {
+                set_prop_str(
+                    &store,
+                    &PKEY_APPUSERMODEL_RELAUNCH_DISPLAY_NAME_RESOURCE,
+                    APP_DISPLAY_NAME,
+                );
+            }
+            unsafe {
+                let _ = store.Commit();
+            }
+        }
+
+        // Apply crisp native small (24px) & large (64px) window HICONs directly
+        if let Some(small) = create_hicon_from_rgba(&crate::icon::generate_rgba(24), 24) {
+            unsafe {
+                let _ = SendMessageW(hwnd, WM_SETICON, Some(WPARAM(ICON_SMALL as usize)), Some(LPARAM(small.0 as isize)));
+            }
+        }
+        if let Some(big) = create_hicon_from_rgba(&crate::icon::generate_rgba(64), 64) {
+            unsafe {
+                let _ = SendMessageW(hwnd, WM_SETICON, Some(WPARAM(ICON_BIG as usize)), Some(LPARAM(big.0 as isize)));
+            }
         }
     }
 

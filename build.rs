@@ -70,6 +70,26 @@ fn build_icon_res_file(sizes: &[u32]) -> Vec<u8> {
     // RT_VERSION = 16, ID = 1 (sets proper "RustMySpotify" display name in Windows Taskbar & Properties)
     let version_payload = build_version_info_payload();
     append_res_record(&mut out, 16, 1, 0x0030, 0x0409, &version_payload);
+
+    // RT_STRING = 6, block 7 (string ID 101 = (7-1)*16 + 5) for RelaunchDisplayNameResource "@exe,-101"
+    let string_block = build_string_table_block(5, "RustMySpotify");
+    append_res_record(&mut out, 6, 7, 0x1030, 0x0409, &string_block);
+    out
+}
+
+fn build_string_table_block(target_slot: usize, text: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    let utf16: Vec<u16> = text.encode_utf16().collect();
+    for slot in 0..16 {
+        if slot == target_slot {
+            out.extend_from_slice(&(utf16.len() as u16).to_le_bytes());
+            for &ch in &utf16 {
+                out.extend_from_slice(&ch.to_le_bytes());
+            }
+        } else {
+            out.extend_from_slice(&0u16.to_le_bytes());
+        }
+    }
     out
 }
 
