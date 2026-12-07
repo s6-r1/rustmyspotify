@@ -603,6 +603,25 @@
         // Clipboard permission ignored
       }
     });
+
+    // Multi-View Interface Gallery Switcher
+    const galleryMainImg = document.getElementById('galleryMainImg');
+    const galleryTitle = document.getElementById('galleryCaptionTitle');
+    const galleryNote = document.getElementById('galleryCaptionNote');
+    const galleryBtns = document.querySelectorAll('.gallery-thumb');
+    galleryBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const src = btn.dataset.src;
+        if (src && galleryMainImg) galleryMainImg.src = src;
+        if (galleryTitle && btn.dataset.title) galleryTitle.textContent = btn.dataset.title;
+        if (galleryNote && btn.dataset.note) galleryNote.textContent = btn.dataset.note;
+        galleryBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+      });
+    });
   }
 
   document.addEventListener('DOMContentLoaded', () => {

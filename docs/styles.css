@@ -1643,6 +1643,104 @@ button {
   border: 1px solid var(--rule-hairline);
 }
 
+/* Multi-View Interface Gallery */
+.gallery-stage {
+  background: var(--surface-1);
+  border: 1px solid var(--rule-hairline);
+  border-radius: var(--stage-radius);
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.gallery-hero-wrap {
+  border-radius: max(0px, var(--stage-radius) - 8px);
+  overflow: hidden;
+  border: 1px solid var(--rule-hairline);
+  background: oklch(0.11 0 0);
+}
+
+.gallery-hero-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1280 / 800;
+}
+
+.gallery-caption-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: max(0px, var(--stage-radius) - 8px);
+  background: var(--surface-2);
+  border: 1px solid var(--rule-hairline);
+  font-size: 0.82rem;
+}
+
+.gallery-caption-bar strong {
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.gallery-caption-bar span {
+  color: var(--ink-secondary);
+}
+
+.gallery-thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gallery-thumb {
+  appearance: none;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--rule-hairline);
+  border-radius: 10px;
+  padding: 6px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  display: grid;
+  gap: 6px;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.gallery-thumb:hover {
+  border-color: var(--rule-strong);
+  color: var(--ink-primary);
+}
+
+.gallery-thumb.is-active {
+  background: var(--surface-3);
+  border-color: var(--signal-green);
+  color: var(--ink-primary);
+}
+
+.gallery-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1280 / 800;
+  border-radius: 5px;
+  border: 1px solid var(--rule-hairline);
+}
+
+.gallery-thumb span {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0 2px;
+}
+
+@media (max-width: 640px) {
+  .gallery-thumbs {
+    grid-template-columns: 1fr;
+  }
+}
+
 .bento-8 {
   margin-top: 1rem;
   display: grid;

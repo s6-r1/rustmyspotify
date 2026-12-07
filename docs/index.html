@@ -100,6 +100,7 @@
 
       <nav class="nav-cell" aria-label="Primary navigation">
         <a href="#anatomy">Anatomy</a>
+        <a href="#views">Views</a>
         <a href="#controls">Controls</a>
         <a href="#downloads">Downloads</a>
         <a href="#feedback">Feedback</a>
@@ -181,7 +182,7 @@
             <div class="rms-sim-titlebar">
               <div class="rms-sim-winbrand">
                 <img src="assets/logo-rusted.svg" alt="" width="16" height="16" />
-                <span>Spotify</span>
+                <span>RustMySpotify</span>
               </div>
 
               <div class="rms-sim-wincapsule">
@@ -512,13 +513,69 @@
       </div>
     </section>
 
-    <!-- Section 02: 7 / 5 Asymmetric Console Grid -->
+    <!-- Section 02: 4 / 8 Multi-View Fusion Interface Gallery -->
+    <section class="section-band" id="views">
+      <div class="grid-12">
+        <div class="rail-sticky">
+          <span class="col-index">02 / Interface Views</span>
+          <h2 class="section-heading">Every screen rebuilt around a monochrome 12-column grid.</h2>
+          <p class="section-copy">
+            Fusion UI pairs a dark brushed-metal sidebar with playlist covers, circular hoverable titlebar tools, compact cover-height Playlist/Album headers, split Lyrics &amp; Queue panels, and hover-reveal GitHub Bug/Feedback templates—with an instant toggle back to Classic Spotify anytime.
+          </p>
+        </div>
+
+        <div class="work-span-8">
+          <div class="gallery-stage">
+            <div class="gallery-hero-wrap">
+              <img
+                id="galleryMainImg"
+                class="gallery-hero-img"
+                src="assets/app-showcase.png"
+                alt="RustMySpotify Fusion UI Home view with 12-column quick picks and floating playback dock"
+                width="1280"
+                height="800"
+                loading="lazy"
+              />
+            </div>
+            <div class="gallery-caption-bar">
+              <strong id="galleryCaptionTitle">Fusion Home Grid</strong>
+              <span id="galleryCaptionNote">12-column shelves, playlist thumbnails, circular titlebar icons, and floating bottom playback dock.</span>
+            </div>
+            <div class="gallery-thumbs" role="tablist" aria-label="Application view screenshots">
+              <button type="button" class="gallery-thumb is-active" role="tab" aria-selected="true"
+                data-src="assets/app-showcase.png"
+                data-title="Fusion Home Grid"
+                data-note="12-column shelves, playlist thumbnails, circular titlebar icons, and floating bottom playback dock.">
+                <img src="assets/app-showcase.png" alt="" width="320" height="200" loading="lazy" />
+                <span>01 • Fusion Home</span>
+              </button>
+              <button type="button" class="gallery-thumb" role="tab" aria-selected="false"
+                data-src="assets/view-playlist.png"
+                data-title="Compact Monochrome Playlist &amp; Albums"
+                data-note="Title and playback actions fit neatly beside the cover art with zero wasted banner height or color wash.">
+                <img src="assets/view-playlist.png" alt="" width="320" height="200" loading="lazy" />
+                <span>02 • Compact Playlist</span>
+              </button>
+              <button type="button" class="gallery-thumb" role="tab" aria-selected="false"
+                data-src="assets/view-nowplaying.png"
+                data-title="Split Now Playing, Lyrics &amp; Hover Footer"
+                data-note="Clicking the playing track opens Lyrics and Queue side-by-side while hovering the user bar reveals Bug &amp; Feedback actions.">
+                <img src="assets/view-nowplaying.png" alt="" width="320" height="200" loading="lazy" />
+                <span>03 • Lyrics &amp; Bug Tools</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 03: 7 / 5 Asymmetric Console Grid -->
     <section class="section-band" id="controls">
       <div class="grid-12">
         <div class="split-7">
           <div class="console-panel">
             <div class="panel-eyebrow">
-              <span>02 / Interactive Hardware &amp; Mixer Bridge</span>
+              <span>03 / Interactive Hardware &amp; Mixer Bridge</span>
               <span class="badge-pass tabular">0ms SYNC</span>
             </div>
 
@@ -573,7 +630,7 @@
         <div class="split-5">
           <div class="console-panel">
             <div>
-              <span class="col-index">03 / Package Footprint</span>
+              <span class="col-index">04 / Package Footprint</span>
               <h2 class="section-heading" style="font-size:1.55rem;">Small binary, honest OS trade-offs.</h2>
               <p class="section-copy">
                 On Windows, the mixer hooks straight into WASAPI (<code>ISimpleAudioVolume</code>) so taskbar mute stays in sync. On macOS and Linux, there is no per-process mixer hook yet, so volume drives page audio tags directly.
@@ -606,7 +663,7 @@
     <section class="section-band" id="downloads">
       <div class="grid-12">
         <div class="rail-sticky">
-          <span class="col-index">04 / Multi-OS Releases</span>
+          <span class="col-index">05 / Multi-OS Releases</span>
           <h2 class="section-heading">Windows, macOS, and Linux builds.</h2>
           <p class="section-copy" style="margin-bottom: 1.5rem;">
             GitHub Actions builds all three targets on every release tag. Pick yours below if you are downloading manually—existing installs check for newer tags in the background on startup.
@@ -688,7 +745,7 @@
     <section class="section-band" id="faq">
       <div class="grid-12">
         <div class="rail-sticky">
-          <span class="col-index">05 / Verification Notes</span>
+          <span class="col-index">06 / Verification Notes</span>
           <h2 class="section-heading">Things worth knowing before installing.</h2>
         </div>
 
@@ -737,7 +794,7 @@
     <section class="section-band" id="feedback">
       <div class="grid-12">
         <div class="rail-sticky">
-          <span class="col-index">06 / Feedback &amp; Roadmap</span>
+          <span class="col-index">07 / Feedback &amp; Roadmap</span>
           <h2 class="section-heading">Missing something or spotted a bug?</h2>
           <p class="section-copy">
             Pick a template below, add a quick note, and open it pre-filled on GitHub Issues—same workflow built into the desktop app’s settings menu.

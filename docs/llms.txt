@@ -5,19 +5,20 @@
 ## Quick Facts
 
 - **Developer / Repository:** https://github.com/yvs1n/rustmyspotify
-- **Current Release:** v0.2.4
+- **Website:** https://rustmyspotify.pages.dev/
+- **Current Release:** v0.2.7
 - **Platforms:** Windows x64 (`rustmyspotify.exe` / `RustMySpotify-win64.zip`), macOS Apple Silicon (`RustMySpotify-macos-arm64.tar.gz`), macOS Intel (`RustMySpotify-macos-x64.tar.gz`), Linux x64 (`RustMySpotify-linux-x64.tar.gz`)
 - **Architecture:** Single compiled Rust binary powered by `tao` + `wry` (`WebView2` / `WKWebView` / `WebKitGTK`), zero Chromium/Electron bundle
 - **License:** MIT
 
 ## Key Capabilities
 
-1. **Dual-Layer Ad Blocking:** Network-level interception blocks telemetry, tracking beacons, and ad hosts (`sentry.io`, `doubleclick.net`, `googlesyndication.com`, Spotify `adevent`/`spclient` ad endpoints) before requests execute, paired with runtime DOM/audio ad handling and an optional live blocked-request counter in the titlebar.
-2. **Per-App Volume Mixer:** Direct volume slider (`0%–100%`) and quick mute built into the titlebar, adjusting Windows Core Audio (`IAudioSessionControl` / `ISimpleAudioVolume`) natively or web media gain on macOS and Linux.
-3. **OS Media Integration:** Windows taskbar thumbnail hover bar (Previous, Play/Pause, Next, Mute) plus hardware media key support and desktop notifications.
-4. **One-Click Track & Playlist Downloads (`spotdl`):** Titlebar download button checks for `spotdl`, opens a native OS folder picker, and spawns a terminal downloading the active track, album, or playlist directly into the selected folder.
-5. **Memory & Bandwidth Efficiency:** Native OS webview footprint avoids duplicating browser tabs, and built-in image downscaling shrinks oversized `i.scdn.co` artwork requests to match desktop display sizes.
-6. **Automatic GitHub Release Updates:** Background startup check queries `api.github.com/repos/yvs1n/rustmyspotify/releases/latest`, downloads the OS-specific binary atomically, verifies the payload, and swaps the binary cleanly on exit.
+1. **Fusion UI + Instant Classic Toggle:** 12-column responsive layout pairing a brushed dark sidebar with playlist covers, circular hoverable titlebar buttons (Download, Shield, Volume), compact cover-height monochrome Playlist/Album/Liked Songs headers, side-by-side Now Playing + Lyrics + Queue view, and a floating bottom playback dock—with one-click switching back to Classic Spotify UI.
+2. **Fail-Safe Brave Ad Blocking:** Network-level interception via Brave's Rust `adblock` engine serialized as a flatbuffer on disk drops ad hosts and trackers early while preserving Widevine EME DRM keys and `audio-fa.scdn.co` playback streams, paired with runtime DOM/audio ad-skip handling and a hoverable blocked-request counter.
+3. **Per-App Volume Mixer:** Circular titlebar volume icon reveals a hover/click slider (`0%–100%`) driving Windows Core Audio (`IAudioSessionControl` / `ISimpleAudioVolume`) natively or web media gain on macOS and Linux.
+4. **Windows Taskbar & OS Media Integration:** Dedicated `AppUserModelID` (`RustMySpotify.Desktop`), Win32 `VS_VERSION_INFO` + `RT_STRING` Relaunch identity, brushed obsidian-copper medallion icons (`16px–256px`), taskbar thumbnail hover toolbar (Previous, Play/Pause, Next, Mute), and hardware media keys.
+5. **One-Click `spotdl` Downloads & Built-In Issue Reporting:** Titlebar download icon triggers a native folder picker and launches `spotdl`; hovering the sidebar profile row reveals **Bug** and **Feedback** buttons opening structured GitHub issue templates with optional screenshot + user-info blur toggles.
+6. **Automatic GitHub Release Updates:** Background startup check queries `api.github.com/repos/yvs1n/rustmyspotify/releases/latest`, verifies executable headers (`MZ`, Mach-O, ELF), stages the payload beside the running binary, and swaps cleanly on exit.
 
 ## Installation & Build
 
