@@ -125,6 +125,12 @@ pub const TITLEBAR_HTML: &str = r##"<!DOCTYPE html>
     background: rgb(255 255 255 / 0.13);
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22);
   }
+  .pill:focus-visible,
+  .win-btn:focus-visible {
+    outline: 2px solid var(--rms-green);
+    outline-offset: -2px;
+    background: rgb(255 255 255 / 0.14);
+  }
   .pill:active { background: rgb(255 255 255 / 0.18); }
   .pill.off { color: var(--rms-muted); }
   .pill.dim { opacity: 0.50; }
@@ -382,6 +388,93 @@ pub const TITLEBAR_HTML: &str = r##"<!DOCTYPE html>
   window.__rmsBarTitle = (title) => {
     appTitle.textContent = title && title.trim() ? title.trim() : 'RustMySpotify';
   };
+  const barButtons = () => [updBtn, dlBtn, shieldBtn, layoutBtn, volBtn, minBtn, maxBtn, closeBtn].filter((el) => {
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden';
+  });
+  window.__rmsFocusBar = (atEnd) => {
+    const btns = barButtons();
+    const target = atEnd ? btns[btns.length - 1] : btns[0];
+    target?.focus();
+  };
+  document.addEventListener('keydown', (e) => {
+    const key = e.key;
+    const lower = key.toLowerCase();
+    const btns = barButtons();
+    const idx = btns.indexOf(document.activeElement);
+    if (key === 'Tab') {
+      if (!e.shiftKey && idx === btns.length - 1) {
+        e.preventDefault();
+        window.ipc?.postMessage('nav:focus_spotify');
+        return;
+      }
+      if (e.shiftKey && (idx === 0 || idx === -1)) {
+        e.preventDefault();
+        window.ipc?.postMessage('nav:focus_spotify');
+        return;
+      }
+    } else if (key === 'ArrowRight' || key === 'ArrowLeft' || key === 'Home' || key === 'End') {
+      if (idx !== -1 && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        e.preventDefault();
+        if (key === 'Home') btns[0]?.focus();
+        else if (key === 'End') btns[btns.length - 1]?.focus();
+        else {
+          const next = (idx + (key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
+          btns[next]?.focus();
+        }
+        return;
+      }
+    } else if (key === 'Escape' || key === 'F6') {
+      e.preventDefault();
+      window.ipc?.postMessage('nav:focus_spotify');
+      return;
+    }
+    if (e.altKey && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+      e.preventDefault();
+      window.ipc?.postMessage(key === 'ArrowLeft' ? 'nav:back' : 'nav:forward');
+      return;
+    }
+    if (key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      window.ipc?.postMessage('kbd:play_pause');
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && lower === 'k') {
+      e.preventDefault();
+      window.ipc?.postMessage('kbd:play_pause');
+    } else if ((!e.ctrlKey && !e.metaKey && !e.altKey && lower === 'n') || ((e.ctrlKey || e.metaKey) && key === 'ArrowRight') || key === '>') {
+      e.preventDefault();
+      window.ipc?.postMessage('kbd:next');
+    } else if ((!e.ctrlKey && !e.metaKey && !e.altKey && lower === 'p') || ((e.ctrlKey || e.metaKey) && key === 'ArrowLeft') || key === '<') {
+      e.preventDefault();
+      window.ipc?.postMessage('kbd:prev');
+    } else if ((!e.ctrlKey && !e.metaKey && !e.altKey && (lower === 'j' || key === '[')) || (e.shiftKey && key === 'ArrowLeft')) {
+      e.preventDefault();
+      window.ipc?.postMessage('kbd:seek_back');
+    } else if ((!e.ctrlKey && !e.metaKey && !e.altKey && (lower === 'l' || key === ']')) || (e.shiftKey && key === 'ArrowRight')) {
+      e.preventDefault();
+      window.ipc?.postMessage('kbd:seek_fwd');
+    } else if (key === '+' || key === '=' || ((e.shiftKey || e.ctrlKey) && key === 'ArrowUp')) {
+      e.preventDefault();
+      window.ipc?.postMessage('volume_delta:5');
+    } else if (key === '-' || key === '_' || ((e.shiftKey || e.ctrlKey) && key === 'ArrowDown')) {
+      e.preventDefault();
+      window.ipc?.postMessage('volume_delta:-5');
+    } else if (lower === 'm' && (!e.altKey)) {
+      e.preventDefault();
+      window.ipc?.postMessage('mute:toggle');
+    } else if ((key === '/' && !e.shiftKey) || ((e.ctrlKey || e.metaKey) && (lower === 'f' || lower === 'k'))) {
+      e.preventDefault();
+      window.ipc?.postMessage('kbd:search');
+    } else if (key === '?' || (e.ctrlKey && key === '/')) {
+      e.preventDefault();
+      window.ipc?.postMessage('kbd:help');
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && lower === 'b') {
+      e.preventDefault();
+      window.ipc?.postMessage('shield:toggle');
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && lower === 't') {
+      e.preventDefault();
+      window.ipc?.postMessage('layout:toggle');
+    }
+  });
   render();
   window.ipc?.postMessage('bar:ready');
 })();
@@ -481,6 +574,22 @@ pub const INIT_SCRIPT: &str = r##"
         }
         ::-webkit-scrollbar-thumb:hover {
             background: rgba(255, 255, 255, 0.36);
+        }
+        /* Accessible crisp focus indicators for keyboard-only navigation across Classic & Fusion */
+        a:focus-visible,
+        button:focus-visible,
+        [role="button"]:focus-visible,
+        [role="tab"]:focus-visible,
+        [role="menuitem"]:focus-visible,
+        [tabindex="0"]:focus-visible,
+        [data-testid="tracklist-row"]:focus-visible,
+        [data-testid="tracklist-row"]:focus-within {
+            outline: 2px solid #1ed760 !important;
+            outline-offset: 2px !important;
+            box-shadow: 0 0 0 4px rgb(30 215 96 / 0.18) !important;
+        }
+        [data-testid="tracklist-row"]:focus-visible {
+            background: rgb(255 255 255 / 0.09) !important;
         }
 
         /* ==================================================================
@@ -1175,7 +1284,49 @@ pub const INIT_SCRIPT: &str = r##"
                 window.ipc?.postMessage(canDl ? 'dl:ready:1' : 'dl:ready:0');
             }
         }
+        syncHiddenTabIndex(isFusion);
+        syncTracklistFocus();
         window.__rmsSyncFusionShell?.();
+    };
+
+    const syncHiddenTabIndex = (isFusion) => {
+        const sel = '#Desktop_LeftSidebar_Id, #global-nav-bar, [data-testid="now-playing-bar"]';
+        document.querySelectorAll(sel).forEach((root) => {
+            const focusables = root.querySelectorAll('a, button, input, select, textarea, [tabindex]');
+            focusables.forEach((el) => {
+                if (isFusion) {
+                    if (!el.hasAttribute('data-rms-prev-tab')) {
+                        el.setAttribute('data-rms-prev-tab', el.getAttribute('tabindex') ?? '');
+                    }
+                    if (el.getAttribute('tabindex') !== '-1') el.setAttribute('tabindex', '-1');
+                } else if (el.hasAttribute('data-rms-prev-tab')) {
+                    const prev = el.getAttribute('data-rms-prev-tab');
+                    el.removeAttribute('data-rms-prev-tab');
+                    if (prev === '') el.removeAttribute('tabindex');
+                    else el.setAttribute('tabindex', prev);
+                }
+            });
+        });
+    };
+
+    const syncTracklistFocus = () => {
+        document.querySelectorAll('[data-testid="tracklist-row"]:not([data-rms-kbd-row])').forEach((row) => {
+            row.setAttribute('data-rms-kbd-row', '1');
+            if (!row.hasAttribute('tabindex')) row.setAttribute('tabindex', '0');
+            row.addEventListener('keydown', (e) => {
+                if (e.target !== row) return;
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const playBtn = row.querySelector('[data-testid="play-button"], button[aria-label*="Play" i], button');
+                    if (playBtn) {
+                        playBtn.click();
+                    } else {
+                        row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+                    }
+                }
+            });
+        });
     };
 
     // === Image downscaling & lazy decoding to slash RAM/VRAM ===
@@ -1744,6 +1895,10 @@ pub const INIT_SCRIPT: &str = r##"
                     pointer-events: auto;
                     z-index: 2147483647;
                 }
+                :focus-visible {
+                    outline: 2px solid var(--rms-green);
+                    outline-offset: 2px;
+                }
                 :host([data-separate-bar="1"]) .titlebar {
                     display: none !important;
                 }
@@ -2155,17 +2310,60 @@ pub const INIT_SCRIPT: &str = r##"
             window.ipc?.postMessage('layout:toggle');
         });
 
+        const focusPopFirst = () => {
+            if (!pop.classList.contains('open')) return;
+            setTimeout(() => {
+                const target = pop.querySelector('input[type="range"], button:not([style*="display: none"])');
+                target?.focus();
+            }, 20);
+        };
+        const closePop = (returnToBar = false) => {
+            if (!pop.classList.contains('open')) return false;
+            pop.classList.remove('open');
+            if (returnToBar) {
+                if (window.__rmsSeparateBar) window.ipc?.postMessage('nav:focus_bar');
+                else volBtn.focus();
+            }
+            return true;
+        };
+
         volBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             pop.classList.toggle('open');
+            focusPopFirst();
         });
 
         pop.addEventListener('click', (e) => e.stopPropagation());
+        pop.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                closePop(true);
+                return;
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                const items = Array.from(pop.querySelectorAll('input, button')).filter((el) => {
+                    const cs = getComputedStyle(el);
+                    return cs.display !== 'none' && el.offsetParent !== null && !el.disabled;
+                });
+                const idx = items.indexOf(shadow.activeElement);
+                if (idx >= 0) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const nextIdx = e.key === 'ArrowDown'
+                        ? (idx + 1) % items.length
+                        : (idx - 1 + items.length) % items.length;
+                    items[nextIdx]?.focus();
+                }
+            }
+        });
         document.addEventListener('click', () => pop.classList.remove('open'));
 
         window.__rmsToggleBarPopover = () => {
             pop.classList.toggle('open');
+            focusPopFirst();
         };
+        window.__rmsCloseBarPopover = () => closePop(false);
         window.__rmsTriggerBarDownload = () => {
             if (!state.spotdlEnabled) {
                 pop.classList.add('open');
@@ -2252,6 +2450,12 @@ pub const INIT_SCRIPT: &str = r##"
                     }
                     * { box-sizing: border-box; }
                     button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+                    :focus-visible { outline: 2px solid var(--f-green); outline-offset: 2px; }
+                    .nav-item:focus-visible, .p-btn:focus-visible, .lib-card:focus-visible, .set-btn:focus-visible, .np-action-btn:focus-visible {
+                        outline: none;
+                        box-shadow: 0 0 0 2px var(--f-green);
+                    }
+                    .lcd-scrub:focus-visible { outline: 2px solid var(--f-green); outline-offset: 3px; border-radius: 4px; }
 
                     /* Mobile / Mini-Player Sidebar Opener */
                     .mob-menu-btn {
@@ -3368,7 +3572,7 @@ pub const INIT_SCRIPT: &str = r##"
                             <div class="lcd-artist" id="f-lcd-artist">Spotify</div>
                         </div>
                         <span class="lcd-time" id="f-lcd-time"></span>
-                        <div class="lcd-scrub" id="f-scrub" title="Seek">
+                        <div class="lcd-scrub" id="f-scrub" title="Seek" tabindex="0" role="slider" aria-label="Track progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                             <div class="lcd-track">
                                 <div class="lcd-fill" id="f-fill"></div>
                             </div>
@@ -3710,6 +3914,7 @@ pub const INIT_SCRIPT: &str = r##"
                 }
             };
 
+            let preSearchPath = '/';
             let searchDebounce = null;
             searchInput.addEventListener('input', () => {
                 const val = searchInput.value;
@@ -3717,15 +3922,29 @@ pub const INIT_SCRIPT: &str = r##"
                 if (searchDebounce) clearTimeout(searchDebounce);
                 searchDebounce = setTimeout(() => runSpotifySearch(val), 220);
             });
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    searchTypingUntil = 0;
+                    searchInput.blur();
+                    window.__rmsFocusRegion?.('main');
+                }
+            });
             isolateShadowInputKeys(
                 searchInput,
                 () => {
                     if (searchDebounce) clearTimeout(searchDebounce);
                     runSpotifySearch(searchInput.value);
+                    searchTypingUntil = 0;
+                    setTimeout(() => {
+                        searchInput.blur();
+                        window.__rmsFocusRegion?.('main');
+                    }, 120);
                 },
                 () => {
-                    searchInput.value = '';
-                    runSpotifySearch('');
+                    window.__rmsExitSearch?.();
+                    window.__rmsFocusRegion?.('main');
                 }
             );
             isolateShadowInputKeys(libFilter, null, () => {
@@ -3740,6 +3959,9 @@ pub const INIT_SCRIPT: &str = r##"
             });
 
             const activateNativeSearch = () => {
+                if (!location.pathname.startsWith('/search')) {
+                    preSearchPath = location.pathname || '/';
+                }
                 state.libraryView = '';
                 state.searchMode = true;
                 sidebar.classList.remove('open');
@@ -3755,57 +3977,100 @@ pub const INIT_SCRIPT: &str = r##"
                     try { searchInput.setSelectionRange(len, len); } catch (_) {}
                 }, 40);
             };
-            window.__rmsOpenSearch = activateNativeSearch;
+            window.__rmsExitSearch = () => {
+                searchTypingUntil = 0;
+                if (searchDebounce) clearTimeout(searchDebounce);
+                try { searchInput.blur(); } catch (_) {}
+                state.searchMode = false;
+                state.libraryView = '';
+                if (location.pathname.startsWith('/search')) {
+                    spaNavigate(preSearchPath && !preSearchPath.startsWith('/search') ? preSearchPath : '/');
+                } else {
+                    applyUiMode();
+                }
+            };
+            const openNativeSearch = () => {
+                if (document.documentElement?.dataset.rmsUi === 'fusion') {
+                    activateNativeSearch();
+                    return;
+                }
+                const clInput = document.querySelector('[data-testid="search-input"], input[type="search"], header input[placeholder*="Search" i]');
+                if (clInput) {
+                    clInput.focus();
+                    clInput.select?.();
+                    return;
+                }
+                const searchLink = document.querySelector('a[href="/search"], button[aria-label="Search"]');
+                if (searchLink) {
+                    searchLink.click();
+                } else {
+                    spaNavigate('/search');
+                }
+                setTimeout(() => {
+                    const inp = document.querySelector('[data-testid="search-input"], input[type="search"]');
+                    inp?.focus();
+                }, 140);
+            };
+            window.__rmsOpenSearch = openNativeSearch;
+
+            const navigateByName = (nav) => {
+                const isFusion = document.documentElement?.dataset.rmsUi === 'fusion';
+                if (nav === 'search') {
+                    openNativeSearch();
+                    return;
+                }
+                if (isFusion && (nav === 'artists' || nav === 'albums' || nav === 'playlists')) {
+                    openLibraryCategory(nav);
+                    return;
+                }
+                state.searchMode = false;
+                state.libraryView = '';
+                applyUiMode();
+                if (nav === 'home') spaNavigate('/', '[data-testid="home-button"], a[href="/"]');
+                else if (nav === 'new') spaNavigate('/genre/0JQ5DAqbMKFz6FAsUtgAab');
+                else if (nav === 'artists') {
+                    clickLeftSidebarFilterChip('artists');
+                    findLibraryItemClick(/artists/i);
+                } else if (nav === 'albums') {
+                    clickLeftSidebarFilterChip('albums');
+                    findLibraryItemClick(/albums/i);
+                } else if (nav === 'playlists') {
+                    clickLeftSidebarFilterChip('playlists');
+                } else if (nav === 'recent') {
+                    const jumpLink = Array.from(document.querySelectorAll('a[data-testid="see-all-link"], a[href*="/section/"]')).find((a) => /jump back|recently/i.test(a.closest('section')?.textContent || ''));
+                    if (jumpLink) {
+                        const href = jumpLink.getAttribute('href');
+                        if (href) cachedRecentSectionPath = href;
+                        jumpLink.click();
+                        sidebar.classList.remove('open');
+                    } else if (cachedRecentSectionPath) {
+                        spaNavigate(cachedRecentSectionPath);
+                    } else {
+                        spaNavigate('/', '[data-testid="home-button"], a[href="/"]');
+                        setTimeout(() => {
+                            const delayed = Array.from(document.querySelectorAll('a[data-testid="see-all-link"], a[href*="/section/"]')).find((a) => /jump back|recently/i.test(a.closest('section')?.textContent || ''));
+                            if (delayed) {
+                                const href = delayed.getAttribute('href');
+                                if (href) cachedRecentSectionPath = href;
+                                delayed.click();
+                            } else {
+                                const sec = Array.from(document.querySelectorAll('section')).find((s) => /jump back|recently/i.test(s.textContent || ''));
+                                sec?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }
+                        }, 320);
+                    }
+                } else if (nav === 'liked') {
+                    if (!findLibraryItemClick(/^Liked Songs/i)) spaNavigate('/collection/tracks', 'a[href="/collection/tracks"]');
+                } else if (nav === 'madeforyou') {
+                    const mfy = Array.from(document.querySelectorAll('a[data-testid="see-all-link"], a[href*="/section/"]')).find((a) => /made for you/i.test(a.closest('section')?.textContent || ''));
+                    if (mfy) { mfy.click(); sidebar.classList.remove('open'); }
+                    else spaNavigate('/genre/0JQ5DAt0tbjZptfcdMSKl3');
+                }
+            };
+            window.__rmsNavAction = navigateByName;
 
             fShadow.querySelectorAll('[data-nav]').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    const nav = btn.dataset.nav;
-                    if (nav === 'search') {
-                        activateNativeSearch();
-                        return;
-                    }
-                    if (nav === 'artists' || nav === 'albums' || nav === 'playlists') {
-                        openLibraryCategory(nav);
-                        return;
-                    }
-                    state.searchMode = false;
-                    state.libraryView = '';
-                    applyUiMode();
-                    if (nav === 'home') spaNavigate('/', '[data-testid="home-button"], a[href="/"]');
-                    else if (nav === 'new') spaNavigate('/genre/0JQ5DAqbMKFz6FAsUtgAab');
-                    else if (nav === 'recent') {
-                        const jumpLink = Array.from(document.querySelectorAll('a[data-testid="see-all-link"], a[href*="/section/"]')).find((a) => /jump back|recently/i.test(a.closest('section')?.textContent || ''));
-                        if (jumpLink) {
-                            const href = jumpLink.getAttribute('href');
-                            if (href) cachedRecentSectionPath = href;
-                            jumpLink.click();
-                            sidebar.classList.remove('open');
-                        } else if (cachedRecentSectionPath) {
-                            spaNavigate(cachedRecentSectionPath);
-                        } else {
-                            spaNavigate('/', '[data-testid="home-button"], a[href="/"]');
-                            setTimeout(() => {
-                                const delayed = Array.from(document.querySelectorAll('a[data-testid="see-all-link"], a[href*="/section/"]')).find((a) => /jump back|recently/i.test(a.closest('section')?.textContent || ''));
-                                if (delayed) {
-                                    const href = delayed.getAttribute('href');
-                                    if (href) cachedRecentSectionPath = href;
-                                    delayed.click();
-                                } else {
-                                    const sec = Array.from(document.querySelectorAll('section')).find((s) => /jump back|recently/i.test(s.textContent || ''));
-                                    sec?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                }
-                            }, 320);
-                        }
-                    }
-                    else if (nav === 'liked') {
-                        if (!findLibraryItemClick(/^Liked Songs/i)) spaNavigate('/collection/tracks', 'a[href="/collection/tracks"]');
-                    }
-                    else if (nav === 'madeforyou') {
-                        const mfy = Array.from(document.querySelectorAll('a[data-testid="see-all-link"], a[href*="/section/"]')).find((a) => /made for you/i.test(a.closest('section')?.textContent || ''));
-                        if (mfy) { mfy.click(); sidebar.classList.remove('open'); }
-                        else spaNavigate('/genre/0JQ5DAt0tbjZptfcdMSKl3');
-                    }
-                });
+                btn.addEventListener('click', () => navigateByName(btn.dataset.nav));
             });
 
             const syncSpotifyDomVolume = (volPct, muted) => {
@@ -3850,7 +4115,8 @@ pub const INIT_SCRIPT: &str = r##"
                 if (e.shiftKey) {
                     window.ipc?.postMessage('mute:toggle');
                 } else {
-                    fVolPop.classList.toggle('open');
+                    const open = fVolPop.classList.toggle('open');
+                    if (open) setTimeout(() => fVolRange.focus(), 20);
                 }
             });
             fVolPop.addEventListener('click', (e) => e.stopPropagation());
@@ -3866,6 +4132,12 @@ pub const INIT_SCRIPT: &str = r##"
                 }
                 const open = settingsPop.classList.toggle('open');
                 settingsBtn.classList.toggle('open', open);
+                if (open) {
+                    setTimeout(() => {
+                        const first = Array.from(settingsPop.querySelectorAll('button, input')).find((el) => el.offsetParent !== null && !el.disabled);
+                        first?.focus();
+                    }, 20);
+                }
             });
             document.addEventListener('pointerdown', () => {
                 if (state.platformOs === 'macos') {
@@ -3968,7 +4240,17 @@ pub const INIT_SCRIPT: &str = r##"
             lcdBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 if (e.target.closest('#f-scrub')) return;
-                npSheet.classList.toggle('open');
+                const open = npSheet.classList.toggle('open');
+                if (open) setTimeout(() => sheetQueue.focus(), 20);
+            });
+            lcdBtn.addEventListener('keydown', (e) => {
+                if (e.target !== lcdBtn) return;
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const open = npSheet.classList.toggle('open');
+                    if (open) setTimeout(() => sheetQueue.focus(), 20);
+                }
             });
             npSheet.addEventListener('click', (e) => e.stopPropagation());
             sheetClose.addEventListener('click', () => npSheet.classList.remove('open'));
@@ -4076,6 +4358,167 @@ pub const INIT_SCRIPT: &str = r##"
                 seekToClientX(e.clientX);
             });
             scrubBar.addEventListener('click', (e) => e.stopPropagation());
+            scrubBar.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+                    e.preventDefault(); e.stopPropagation();
+                    window.__rmsSeekDelta?.(-5);
+                } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+                    e.preventDefault(); e.stopPropagation();
+                    window.__rmsSeekDelta?.(5);
+                } else if (e.key === 'PageDown') {
+                    e.preventDefault(); e.stopPropagation();
+                    window.__rmsSeekDelta?.(-15);
+                } else if (e.key === 'PageUp') {
+                    e.preventDefault(); e.stopPropagation();
+                    window.__rmsSeekDelta?.(15);
+                } else if (e.key === 'Home') {
+                    e.preventDefault(); e.stopPropagation();
+                    seekToRatio(0);
+                } else if (e.key === 'End') {
+                    e.preventDefault(); e.stopPropagation();
+                    seekToRatio(0.95);
+                }
+            });
+
+            const getVisibleFocusables = (container) => Array.from(
+                container.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])')
+            ).filter((el) => {
+                const cs = getComputedStyle(el);
+                return cs.display !== 'none' && cs.visibility !== 'hidden' && el.offsetParent !== null && !el.disabled;
+            });
+
+            fShadow.addEventListener('keydown', (e) => {
+                const active = fShadow.activeElement;
+                if (!active) return;
+
+                if (e.key === 'Escape') {
+                    if (npSheet.classList.contains('open')) {
+                        e.preventDefault(); e.stopPropagation();
+                        npSheet.classList.remove('open');
+                        lcdBtn.focus();
+                        return;
+                    }
+                    if (fVolPop.classList.contains('open')) {
+                        e.preventDefault(); e.stopPropagation();
+                        fVolPop.classList.remove('open');
+                        volMute.focus();
+                        return;
+                    }
+                    if (settingsPop.classList.contains('open')) {
+                        e.preventDefault(); e.stopPropagation();
+                        settingsPop.classList.remove('open');
+                        settingsBtn.classList.remove('open');
+                        settingsBtn.focus();
+                        return;
+                    }
+                    if (state.libraryView) {
+                        e.preventDefault(); e.stopPropagation();
+                        state.libraryView = '';
+                        applyUiMode();
+                        sidebar.querySelector('.nav-item.active')?.focus();
+                        return;
+                    }
+                }
+
+                // Vertical menu stepping in open popovers
+                const openPop = npSheet.classList.contains('open') ? npSheet
+                    : (fVolPop.classList.contains('open') ? fVolPop
+                    : (settingsPop.classList.contains('open') ? settingsPop : null));
+                if (openPop && openPop.contains(active) && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                    if (active.type === 'range') return;
+                    const items = getVisibleFocusables(openPop);
+                    const idx = items.indexOf(active);
+                    if (idx >= 0) {
+                        e.preventDefault(); e.stopPropagation();
+                        const next = items[(idx + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
+                        next?.focus();
+                    }
+                    return;
+                }
+
+                // Sidebar vertical & right-into-main navigation
+                if (sidebar.contains(active)) {
+                    const items = getVisibleFocusables(sidebar).filter((el) => !settingsPop.contains(el));
+                    const idx = items.indexOf(active);
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        if (idx >= 0) {
+                            e.preventDefault(); e.stopPropagation();
+                            const nextIdx = e.key === 'ArrowDown'
+                                ? Math.min(items.length - 1, idx + 1)
+                                : Math.max(0, idx - 1);
+                            items[nextIdx]?.focus();
+                            items[nextIdx]?.scrollIntoView({ block: 'nearest' });
+                        }
+                    } else if (e.key === 'Home' || e.key === 'End') {
+                        if (items.length) {
+                            e.preventDefault(); e.stopPropagation();
+                            const t = e.key === 'Home' ? items[0] : items[items.length - 1];
+                            t?.focus();
+                            t?.scrollIntoView({ block: 'nearest' });
+                        }
+                    } else if (e.key === 'ArrowRight') {
+                        e.preventDefault(); e.stopPropagation();
+                        window.__rmsFocusRegion?.('main');
+                    }
+                    return;
+                }
+
+                // Player dock horizontal navigation
+                const playerDock = fShadow.getElementById('f-player');
+                if (playerDock && playerDock.contains(active) && !fVolPop.contains(active) && active !== scrubBar) {
+                    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                        const items = getVisibleFocusables(playerDock).filter((el) => !fVolPop.contains(el));
+                        const idx = items.indexOf(active);
+                        if (idx >= 0) {
+                            e.preventDefault(); e.stopPropagation();
+                            const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length;
+                            items[nextIdx]?.focus();
+                        }
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault(); e.stopPropagation();
+                        window.__rmsFocusRegion?.('main');
+                    }
+                    return;
+                }
+
+                // Library grid 2D spatial arrow navigation
+                if (libView.contains(active) && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                    if (active === libFilter && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+                    const items = getVisibleFocusables(libView);
+                    if (active === libFilter && e.key === 'ArrowDown') {
+                        e.preventDefault(); e.stopPropagation();
+                        libGrid.querySelector('.lib-card, button')?.focus();
+                        return;
+                    }
+                    const next = window.__rmsSpatialStep?.(active, items, e.key);
+                    if (next) {
+                        e.preventDefault(); e.stopPropagation();
+                        next.focus();
+                        next.scrollIntoView({ block: 'nearest' });
+                    }
+                }
+            });
+
+            window.__rmsFusionCloseOverlays = () => {
+                let closed = false;
+                if (npSheet.classList.contains('open')) { npSheet.classList.remove('open'); closed = true; }
+                if (fVolPop.classList.contains('open')) { fVolPop.classList.remove('open'); closed = true; }
+                if (settingsPop.classList.contains('open')) { settingsPop.classList.remove('open'); settingsBtn.classList.remove('open'); closed = true; }
+                if (sidebar.classList.contains('open')) { sidebar.classList.remove('open'); closed = true; }
+                return closed;
+            };
+            window.__rmsFusionFocus = (region) => {
+                if (region === 'sidebar') {
+                    const target = sidebar.querySelector('.nav-item.active') || getVisibleFocusables(sidebar)[0];
+                    target?.focus();
+                    return Boolean(target);
+                }
+                if (region === 'player') {
+                    playBtn?.focus();
+                    return Boolean(playBtn);
+                }
+                return false;
+            };
 
             let lastPlSig = '';
             let lastArtSrc = '';
@@ -4291,7 +4734,9 @@ pub const INIT_SCRIPT: &str = r##"
                     }
                 }
                 if (!isScrubbing) {
+                    const pct = Math.round(progressRatio * 100);
                     scrubFill.style.width = `${(progressRatio * 100).toFixed(2)}%`;
+                    scrubBar.setAttribute('aria-valuenow', String(pct));
                 }
 
                 const lyrDom = document.querySelector('[data-testid="lyrics-button"], [data-testid="now-playing-bar"] button[aria-label*="Lyrics" i]');
@@ -4560,37 +5005,641 @@ pub const INIT_SCRIPT: &str = r##"
             });
 
             (document.documentElement || document.body)?.appendChild(rHost);
+            window.__rmsCloseReportModal = () => {
+                if (rHost.style.display === 'block') {
+                    closeModal();
+                    return true;
+                }
+                return false;
+            };
+        };
+
+        const mountShortcutsHelp = () => {
+            if (document.getElementById('rms-kbd-host')) return;
+            const kHost = document.createElement('div');
+            kHost.id = 'rms-kbd-host';
+            kHost.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;display:none;';
+            const kShadow = kHost.attachShadow({ mode: 'open' });
+            kShadow.innerHTML = `
+                <style>
+                    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+                    .backdrop {
+                        position: fixed; inset: 0;
+                        background: rgb(0 0 0 / 0.62);
+                        backdrop-filter: blur(10px);
+                        display: grid; place-items: center;
+                        padding: 18px;
+                        pointer-events: auto;
+                    }
+                    .card {
+                        width: min(680px, 100%);
+                        max-height: min(82vh, 660px);
+                        overflow-y: auto;
+                        padding: 20px 22px;
+                        border-radius: 18px;
+                        background: oklch(0.17 0.008 260 / 0.97);
+                        border: 1px solid rgb(255 255 255 / 0.14);
+                        box-shadow: 0 24px 64px rgb(0 0 0 / 0.75);
+                        color: #f4f4f6;
+                        display: flex; flex-direction: column; gap: 14px;
+                    }
+                    .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+                    .head strong { font-size: 16px; letter-spacing: -0.01em; }
+                    .sub { font-size: 12px; color: #9c9ca6; margin-top: 2px; }
+                    .close {
+                        width: 28px; height: 28px; border-radius: 50%; border: 0;
+                        background: rgb(255 255 255 / 0.08); color: #d4d4d8; cursor: pointer; font-size: 13px;
+                    }
+                    .close:hover { background: rgb(255 255 255 / 0.16); color: #fff; }
+                    .close:focus-visible { outline: 2px solid #1ed760; outline-offset: 2px; }
+                    .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+                    @media (max-width: 600px) { .cols { grid-template-columns: 1fr; } }
+                    .grp {
+                        padding: 12px; border-radius: 12px;
+                        background: rgb(255 255 255 / 0.04);
+                        border: 1px solid rgb(255 255 255 / 0.08);
+                        display: flex; flex-direction: column; gap: 7px;
+                    }
+                    .grp-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #1ed760; margin-bottom: 2px; }
+                    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: #d8d8de; }
+                    .keys { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+                    kbd {
+                        display: inline-block; padding: 2px 6px; border-radius: 6px;
+                        font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                        background: rgb(255 255 255 / 0.09);
+                        border: 1px solid rgb(255 255 255 / 0.15);
+                        color: #fff;
+                    }
+                </style>
+                <div class="backdrop" id="kh-back">
+                    <div class="card" role="dialog" aria-label="Keyboard Controls & Navigation">
+                        <div class="head">
+                            <div>
+                                <strong>Keyboard Controls &amp; Navigation</strong>
+                                <div class="sub">Navigate every region with Tab, Arrows, and F6</div>
+                            </div>
+                            <button type="button" class="close" id="kh-close" aria-label="Close">✕</button>
+                        </div>
+                        <div class="cols">
+                            <div class="grp">
+                                <div class="grp-title">Playback</div>
+                                <div class="row"><span>Play / Pause</span><span class="keys"><kbd>Space</kbd><kbd>K</kbd></span></div>
+                                <div class="row"><span>Next Track</span><span class="keys"><kbd>N</kbd><kbd>Ctrl</kbd><kbd>→</kbd></span></div>
+                                <div class="row"><span>Previous Track</span><span class="keys"><kbd>P</kbd><kbd>Ctrl</kbd><kbd>←</kbd></span></div>
+                                <div class="row"><span>Shuffle / Repeat</span><span class="keys"><kbd>S</kbd><kbd>R</kbd></span></div>
+                                <div class="row"><span>Play Focused Track</span><span class="keys"><kbd>Enter</kbd></span></div>
+                            </div>
+                            <div class="grp">
+                                <div class="grp-title">Seek &amp; Volume</div>
+                                <div class="row"><span>Rewind / Forward 10s</span><span class="keys"><kbd>J</kbd><kbd>L</kbd><kbd>[</kbd><kbd>]</kbd></span></div>
+                                <div class="row"><span>Seek 10s (Shift)</span><span class="keys"><kbd>Shift</kbd><kbd>←</kbd>/<kbd>→</kbd></span></div>
+                                <div class="row"><span>Jump to 0% – 90%</span><span class="keys"><kbd>0</kbd>–<kbd>9</kbd></span></div>
+                                <div class="row"><span>Volume Up / Down</span><span class="keys"><kbd>+</kbd><kbd>-</kbd><kbd>Shift</kbd><kbd>↑</kbd>/<kbd>↓</kbd></span></div>
+                                <div class="row"><span>Mute / Unmute</span><span class="keys"><kbd>M</kbd></span></div>
+                            </div>
+                            <div class="grp">
+                                <div class="grp-title">Keyboard Navigation</div>
+                                <div class="row"><span>Cycle App Regions</span><span class="keys"><kbd>F6</kbd><kbd>Shift</kbd><kbd>F6</kbd></span></div>
+                                <div class="row"><span>Focus Top Bar</span><span class="keys"><kbd>F10</kbd><kbd>Alt</kbd><kbd>T</kbd></span></div>
+                                <div class="row"><span>Spatial Grid / List Move</span><span class="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span></div>
+                                <div class="row"><span>Back / Forward History</span><span class="keys"><kbd>Alt</kbd><kbd>←</kbd>/<kbd>→</kbd></span></div>
+                                <div class="row"><span>Jump Sections</span><span class="keys"><kbd>Alt</kbd><kbd>1</kbd>–<kbd>9</kbd></span></div>
+                            </div>
+                            <div class="grp">
+                                <div class="grp-title">Views &amp; App Controls</div>
+                                <div class="row"><span>Search</span><span class="keys"><kbd>/</kbd><kbd>Ctrl</kbd><kbd>K</kbd></span></div>
+                                <div class="row"><span>Queue / Lyrics / NP View</span><span class="keys"><kbd>Q</kbd><kbd>Y</kbd><kbd>V</kbd></span></div>
+                                <div class="row"><span>Download (spotdl)</span><span class="keys"><kbd>D</kbd></span></div>
+                                <div class="row"><span>Ad Shield / UI Skin</span><span class="keys"><kbd>B</kbd><kbd>T</kbd></span></div>
+                                <div class="row"><span>Shortcuts / Close Overlay</span><span class="keys"><kbd>?</kbd><kbd>Esc</kbd></span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            const back = kShadow.getElementById('kh-back');
+            const closeBtn = kShadow.getElementById('kh-close');
+            let prevFocus = null;
+            const close = () => {
+                if (kHost.style.display === 'none') return false;
+                kHost.style.display = 'none';
+                try { prevFocus?.focus?.(); } catch (_) {}
+                return true;
+            };
+            const open = () => {
+                prevFocus = document.activeElement;
+                kHost.style.display = 'block';
+                setTimeout(() => closeBtn.focus(), 20);
+            };
+            closeBtn.addEventListener('click', close);
+            back.addEventListener('click', (e) => { if (e.target === back) close(); });
+            window.__rmsToggleShortcutsHelp = () => {
+                if (kHost.style.display === 'block') close();
+                else open();
+            };
+            window.__rmsCloseShortcutsHelp = close;
+            (document.documentElement || document.body)?.appendChild(kHost);
         };
 
         rootParent.appendChild(host);
         mountFusionShell();
         mountReportModal();
+        mountShortcutsHelp();
         render();
         window.ipc?.postMessage('ui:ready');
     };
 
+    const getDeepActive = (root = document) => {
+        let cur = root.activeElement;
+        while (cur && cur.shadowRoot && cur.shadowRoot.activeElement) {
+            cur = cur.shadowRoot.activeElement;
+        }
+        return cur;
+    };
+
+    const isEditableEvent = (e) => {
+        const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+        const candidates = [path[0], getDeepActive(), e.target].filter(Boolean);
+        for (const el of candidates) {
+            if (!el || el.nodeType !== 1) continue;
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || (el.offsetParent === null && cs.position !== 'fixed')) continue;
+            const tag = el.tagName;
+            if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+            if (tag === 'INPUT') {
+                const t = (el.type || 'text').toLowerCase();
+                if (['text', 'search', 'email', 'password', 'url', 'tel', 'number'].includes(t)) return true;
+            }
+            if (el.isContentEditable) return true;
+            const role = el.getAttribute?.('role');
+            if (role === 'textbox' || role === 'searchbox' || role === 'combobox') return true;
+        }
+        return false;
+    };
+
+    const triggerPlaybackBtn = (selectors) => {
+        for (const sel of selectors) {
+            const el = document.querySelector(sel);
+            if (el && !el.disabled && el.getAttribute('aria-disabled') !== 'true') {
+                el.click();
+                [50, 200, 500].forEach((ms) => setTimeout(() => window.__rmsSyncFusionShell?.(), ms));
+                return true;
+            }
+        }
+        return false;
+    };
+
+    window.__rmsPlayPause = () => {
+        if (triggerPlaybackBtn([
+            '[data-testid="control-button-playpause"]',
+            '[data-testid="now-playing-bar"] button[aria-label*="Play" i]',
+            '[data-testid="now-playing-bar"] button[aria-label*="Pause" i]',
+        ])) return true;
+        const m = Array.from(trackedMedia)[0] || document.querySelector('audio, video');
+        if (m) {
+            if (m.paused) m.play().catch(() => {});
+            else m.pause();
+            return true;
+        }
+        return false;
+    };
+    window.__rmsNextTrack = () => triggerPlaybackBtn([
+        '[data-testid="control-button-skip-forward"]',
+        '[data-testid="now-playing-bar"] button[aria-label*="Next" i]',
+    ]);
+    window.__rmsPrevTrack = () => triggerPlaybackBtn([
+        '[data-testid="control-button-skip-back"]',
+        '[data-testid="now-playing-bar"] button[aria-label*="Previous" i]',
+    ]);
+
+    window.__rmsSeekDelta = (deltaSec) => {
+        const rangeEl = document.querySelector('[data-testid="playback-progressbar"] input[type="range"]');
+        if (rangeEl) {
+            const min = parseFloat(rangeEl.min) || 0;
+            const max = parseFloat(rangeEl.max) || 0;
+            const cur = parseFloat(rangeEl.value) || 0;
+            if (max > min) {
+                // Spotify's range input uses ms when max > 10000, seconds otherwise
+                const deltaUnits = max > 10000 ? deltaSec * 1000 : deltaSec;
+                const nextRatio = Math.max(0, Math.min(1, (cur + deltaUnits - min) / (max - min)));
+                window.__rmsSeekRatio?.(nextRatio);
+                return true;
+            }
+        }
+        const toSec = (s) => (s || '0:00').split(':').reduce((a, v) => a * 60 + (parseInt(v, 10) || 0), 0);
+        const posT = (document.querySelector('[data-testid="playback-position"]')?.textContent || '').trim();
+        const durT = (document.querySelector('[data-testid="playback-duration"]')?.textContent || '').trim();
+        const durSec = toSec(durT);
+        if (durSec > 0) {
+            const nextRatio = Math.max(0, Math.min(1, (toSec(posT) + deltaSec) / durSec));
+            window.__rmsSeekRatio?.(nextRatio);
+            return true;
+        }
+        const m = Array.from(trackedMedia)[0] || document.querySelector('audio, video');
+        if (m && Number.isFinite(m.duration) && m.duration > 0) {
+            m.currentTime = Math.max(0, Math.min(m.duration, m.currentTime + deltaSec));
+            return true;
+        }
+        return false;
+    };
+
+    window.__rmsSpatialStep = (current, candidates, dir) => {
+        const curRect = current.getBoundingClientRect();
+        const cx = curRect.left + curRect.width / 2;
+        const cy = curRect.top + curRect.height / 2;
+        let best = null;
+        let bestScore = Infinity;
+        for (const el of candidates) {
+            if (el === current) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            const ex = r.left + r.width / 2;
+            const ey = r.top + r.height / 2;
+            const dx = ex - cx;
+            const dy = ey - cy;
+            if (dir === 'ArrowRight' && dx <= 4) continue;
+            if (dir === 'ArrowLeft' && dx >= -4) continue;
+            if (dir === 'ArrowDown' && dy <= 4) continue;
+            if (dir === 'ArrowUp' && dy >= -4) continue;
+            const primary = (dir === 'ArrowLeft' || dir === 'ArrowRight') ? Math.abs(dx) : Math.abs(dy);
+            const cross = (dir === 'ArrowLeft' || dir === 'ArrowRight') ? Math.abs(dy) : Math.abs(dx);
+            const score = primary + cross * 2.2;
+            if (score < bestScore) {
+                bestScore = score;
+                best = el;
+            }
+        }
+        return best;
+    };
+
+    const getMainFocusables = () => {
+        const root = document.querySelector('#main-view main, #main-view, main') || document.body;
+        if (!root) return [];
+        return Array.from(root.querySelectorAll('a[href], button, [role="button"], [data-testid="tracklist-row"], input, [tabindex="0"]'))
+            .filter((el) => {
+                if (el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+                if (el.closest('#Desktop_LeftSidebar_Id, #global-nav-bar, [data-testid="now-playing-bar"]')) return false;
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0 && r.bottom >= 0;
+            });
+    };
+
+    const detectCurrentRegion = () => {
+        const active = getDeepActive();
+        if (!active || active === document.body || active === document.documentElement) return 'main';
+        const fHost = document.getElementById('rms-fusion-host');
+        if (fHost?.shadowRoot) {
+            const fs = fHost.shadowRoot;
+            if (fs.getElementById('f-sidebar')?.contains(active)) return 'sidebar';
+            if (fs.getElementById('f-player')?.contains(active)) return 'player';
+            if (fs.getElementById('f-lib-view')?.contains(active)) return 'main';
+        }
+        const tHost = document.getElementById('rms-titlebar-host');
+        if (tHost?.shadowRoot?.contains(active)) return 'bar';
+        if (document.querySelector('#Desktop_LeftSidebar_Id')?.contains(active)) return 'sidebar';
+        if (document.querySelector('[data-testid="now-playing-bar"]')?.contains(active)) return 'player';
+        return 'main';
+    };
+
+    window.__rmsFocusRegion = (region) => {
+        const isFusion = document.documentElement?.dataset.rmsUi === 'fusion';
+        if (region === 'bar') {
+            if (window.__rmsSeparateBar) {
+                window.ipc?.postMessage('nav:focus_bar');
+                return true;
+            }
+            const tShadow = document.getElementById('rms-titlebar-host')?.shadowRoot;
+            const barBtn = tShadow?.querySelector('#dl-btn, #shield-btn, #layout-btn, #vol-btn');
+            barBtn?.focus();
+            return Boolean(barBtn);
+        }
+        if (region === 'sidebar') {
+            if (isFusion) return Boolean(window.__rmsFusionFocus?.('sidebar'));
+            const sbTarget = document.querySelector('#Desktop_LeftSidebar_Id a[href], #Desktop_LeftSidebar_Id button, #Desktop_LeftSidebar_Id [tabindex="0"]');
+            sbTarget?.focus();
+            return Boolean(sbTarget);
+        }
+        if (region === 'player') {
+            if (isFusion) return Boolean(window.__rmsFusionFocus?.('player'));
+            const plTarget = document.querySelector('[data-testid="control-button-playpause"], [data-testid="now-playing-bar"] button');
+            plTarget?.focus();
+            return Boolean(plTarget);
+        }
+        const fHost = document.getElementById('rms-fusion-host');
+        const libView = fHost?.shadowRoot?.getElementById('f-lib-view');
+        if (isFusion && libView?.classList.contains('open')) {
+            const libEl = libView.querySelector('.lib-card, #f-lib-filter, #f-lib-close');
+            libEl?.focus();
+            return Boolean(libEl);
+        }
+        const mainEls = getMainFocusables();
+        const target = mainEls.find((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top >= 40 && r.top <= window.innerHeight;
+        }) || mainEls[0];
+        if (target) {
+            target.focus();
+            target.scrollIntoView({ block: 'nearest' });
+            return true;
+        }
+        return false;
+    };
+
+    const cycleRegion = (dir) => {
+        const order = ['sidebar', 'main', 'player', 'bar'];
+        const cur = detectCurrentRegion();
+        const idx = order.indexOf(cur);
+        for (let step = 1; step <= order.length; step++) {
+            const nextRegion = order[(idx + (dir >= 0 ? step : order.length - step)) % order.length];
+            if (window.__rmsFocusRegion(nextRegion)) return;
+        }
+    };
+
     window.addEventListener('keydown', (e) => {
-        if (state.platformOs === 'macos' && e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'q') {
+        const k = e.key;
+        const low = k.toLowerCase();
+        const modCtrl = e.ctrlKey || (state.platformOs === 'macos' && e.metaKey);
+
+        if (state.platformOs === 'macos' && e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && low === 'q') {
             e.preventDefault();
             window.ipc?.postMessage('win:close');
             return;
         }
-        if ((e.ctrlKey || (state.platformOs === 'macos' && e.metaKey)) && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'k')) {
-            if (document.documentElement?.dataset.rmsUi === 'fusion') {
+
+        if (modCtrl && !e.shiftKey && !e.altKey && (low === 'f' || low === 'k')) {
+            e.preventDefault();
+            e.stopPropagation();
+            window.__rmsOpenSearch?.();
+            return;
+        }
+        if (modCtrl && !e.shiftKey && !e.altKey && k === '/') {
+            e.preventDefault();
+            e.stopPropagation();
+            window.__rmsToggleShortcutsHelp?.();
+            return;
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === 'ArrowUp' || k === 'ArrowDown')) {
+            e.preventDefault();
+            e.stopPropagation();
+            window.ipc?.postMessage(`volume_delta:${k === 'ArrowUp' ? 5 : -5}`);
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && low === 'm') {
+            e.preventDefault();
+            e.stopPropagation();
+            window.ipc?.postMessage('mute:toggle');
+            return;
+        }
+
+        if (k === 'Escape') {
+            if (window.__rmsCloseShortcutsHelp?.() || window.__rmsCloseReportModal?.() || window.__rmsFusionCloseOverlays?.() || window.__rmsCloseBarPopover?.()) {
                 e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            if (state.searchMode || state.libraryView || location.pathname.startsWith('/search')) {
+                e.preventDefault();
+                e.stopPropagation();
+                try { getDeepActive()?.blur?.(); } catch (_) {}
+                if (window.__rmsExitSearch) {
+                    window.__rmsExitSearch();
+                } else {
+                    state.searchMode = false;
+                    state.libraryView = '';
+                    applyUiMode();
+                }
+                window.__rmsFocusRegion('main');
+                return;
+            }
+            if (isEditableEvent(e)) {
+                try { getDeepActive()?.blur?.(); } catch (_) {}
+                window.__rmsFocusRegion('main');
+            }
+            return;
+        }
+
+        // Region jumping works even inside inputs
+        if (k === 'F6' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            cycleRegion(e.shiftKey ? -1 : 1);
+            return;
+        }
+        if ((k === 'F10' && !e.ctrlKey && !e.metaKey && !e.altKey) || (e.altKey && !e.ctrlKey && !e.metaKey && low === 't')) {
+            e.preventDefault();
+            e.stopPropagation();
+            window.__rmsFocusRegion('bar');
+            return;
+        }
+        if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+            if (k === 'ArrowLeft') {
+                e.preventDefault(); e.stopPropagation();
+                window.history.back();
+                return;
+            }
+            if (k === 'ArrowRight') {
+                e.preventDefault(); e.stopPropagation();
+                window.history.forward();
+                return;
+            }
+            const navMap = { '1': 'home', '2': 'search', '3': 'new', '4': 'recent', '5': 'artists', '6': 'albums', '7': 'liked', '8': 'madeforyou', '9': 'playlists' };
+            if (navMap[k]) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsNavAction?.(navMap[k]);
+                setTimeout(() => window.__rmsFocusRegion('main'), 90);
+                return;
+            }
+        }
+
+        // Let form typing, checkboxes, selects, and open modals handle normal keys cleanly
+        if (isEditableEvent(e)) return;
+        const rHost = document.getElementById('rms-report-host');
+        if (rHost && rHost.style.display === 'block') return;
+        const kHost = document.getElementById('rms-kbd-host');
+        if (kHost && kHost.style.display === 'block') {
+            if (k === '?' || (low === '/' && e.shiftKey)) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsCloseShortcutsHelp?.();
+            }
+            return;
+        }
+
+        const active = getDeepActive();
+        const isSliderOrRange = active && (active.type === 'range' || active.getAttribute?.('role') === 'slider');
+
+        // Global playback, seek, and volume controls (work anywhere outside inputs)
+        if (k === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const activeType = (active?.type || '').toLowerCase();
+            if (activeType === 'checkbox' || activeType === 'radio') return;
+            e.preventDefault();
+            e.stopPropagation();
+            window.__rmsPlayPause();
+            return;
+        }
+        if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+            if (k === '?' || (low === '/' && e.shiftKey)) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsToggleShortcutsHelp?.();
+                return;
+            }
+            if (low === 'k' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsPlayPause();
+                return;
+            }
+            if (low === 'n' || k === '>') {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsNextTrack();
+                return;
+            }
+            if (low === 'p' || k === '<') {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsPrevTrack();
+                return;
+            }
+            if (low === 'l' || k === ']') {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsSeekDelta(10);
+                return;
+            }
+            if (low === 'j' || k === '[') {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsSeekDelta(-10);
+                return;
+            }
+            if (k === 'ArrowRight' && e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsSeekDelta(10);
+                return;
+            }
+            if (k === 'ArrowLeft' && e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsSeekDelta(-10);
+                return;
+            }
+            if (k >= '0' && k <= '9' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsSeekRatio?.(Number(k) / 10);
+                return;
+            }
+            if (k === '+' || k === '=' || (k === 'ArrowUp' && e.shiftKey)) {
+                e.preventDefault(); e.stopPropagation();
+                window.ipc?.postMessage('volume_delta:5');
+                return;
+            }
+            if (k === '-' || k === '_' || (k === 'ArrowDown' && e.shiftKey)) {
+                e.preventDefault(); e.stopPropagation();
+                window.ipc?.postMessage('volume_delta:-5');
+                return;
+            }
+            if (low === 'm' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.ipc?.postMessage('mute:toggle');
+                return;
+            }
+            if (low === 's' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsToggleShuffle?.();
+                return;
+            }
+            if (low === 'r' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsToggleRepeat?.();
+                return;
+            }
+            if (low === 'q' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsToggleQueue?.();
+                return;
+            }
+            if (low === 'y' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsToggleLyrics?.();
+                return;
+            }
+            if (low === 'v' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                triggerPlaybackBtn(['[data-testid="control-button-npv"]', 'button[aria-label*="Now Playing" i]']);
+                return;
+            }
+            if (low === 'd' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsTriggerDownload?.();
+                return;
+            }
+            if (low === 'b' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.ipc?.postMessage('shield:toggle');
+                return;
+            }
+            if (low === 't' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
+                window.ipc?.postMessage('layout:toggle');
+                return;
+            }
+            if (k === '/' && !e.shiftKey) {
+                e.preventDefault(); e.stopPropagation();
                 window.__rmsOpenSearch?.();
                 return;
             }
         }
-        if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-            e.preventDefault();
-            const delta = e.key === 'ArrowUp' ? 5 : -5;
-            window.ipc?.postMessage(`volume_delta:${delta}`);
-        } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
-            e.preventDefault();
-            window.ipc?.postMessage('mute:toggle');
+
+        if (modCtrl && !e.shiftKey && !e.altKey) {
+            if (k === 'ArrowRight') {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsNextTrack();
+                return;
+            }
+            if (k === 'ArrowLeft') {
+                e.preventDefault(); e.stopPropagation();
+                window.__rmsPrevTrack();
+                return;
+            }
+            if (k === 'ArrowUp' || k === 'ArrowDown') {
+                e.preventDefault(); e.stopPropagation();
+                window.ipc?.postMessage(`volume_delta:${k === 'ArrowUp' ? 5 : -5}`);
+                return;
+            }
         }
-    });
+
+        // Spatial 2D arrow navigation across Spotify's main content (lists, cards, grids, tracklist rows)
+        if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isSliderOrRange
+            && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) {
+            if (detectCurrentRegion() === 'main') {
+                const candidates = getMainFocusables();
+                if (!candidates.length) return;
+                if (!active || !candidates.includes(active)) {
+                    const first = candidates.find((el) => {
+                        const r = el.getBoundingClientRect();
+                        return r.top >= 40 && r.top <= window.innerHeight;
+                    }) || candidates[0];
+                    if (first) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        first.focus();
+                        first.scrollIntoView({ block: 'nearest' });
+                    }
+                    return;
+                }
+                const next = window.__rmsSpatialStep(active, candidates, k);
+                if (next) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    next.focus();
+                    next.scrollIntoView({ block: 'nearest' });
+                } else if (k === 'ArrowLeft') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    window.__rmsFocusRegion('sidebar');
+                } else if (k === 'ArrowDown') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    window.__rmsFocusRegion('player');
+                }
+            }
+        }
+    }, true);
 
     const onReady = () => {
         injectStyle();
@@ -4928,6 +5977,10 @@ mod tests {
         assert!(INIT_SCRIPT.contains("replaceClassicSpotifyLogo"));
         assert!(INIT_SCRIPT.contains("data-rms-tier=\"premium\""));
         assert!(TITLEBAR_HTML.contains("bar:ready"));
+        assert!(TITLEBAR_HTML.contains("nav:focus_spotify"));
         assert!(INIT_SCRIPT.contains("layout:toggle"));
+        assert!(INIT_SCRIPT.contains("window.__rmsPlayPause"));
+        assert!(INIT_SCRIPT.contains("window.__rmsFocusRegion"));
+        assert!(INIT_SCRIPT.contains("mountShortcutsHelp"));
     }
 }

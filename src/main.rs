@@ -691,9 +691,38 @@ fn main() {
                             ));
                         }
                     } else if msg == "bar:toggle_vol" {
+                        let _ = webview.focus();
                         let _ = webview.evaluate_script("window.__rmsToggleBarPopover?.();");
                     } else if msg == "bar:dl_click" {
                         let _ = webview.evaluate_script("window.__rmsTriggerBarDownload?.();");
+                    } else if msg == "nav:focus_spotify" {
+                        let _ = webview.focus();
+                    } else if msg == "nav:focus_bar" {
+                        #[cfg(not(target_os = "macos"))]
+                        {
+                            let _ = titlebar_webview.focus();
+                            let _ = titlebar_webview.evaluate_script("window.__rmsFocusBar?.();");
+                        }
+                    } else if msg == "kbd:play_pause" {
+                        let _ = webview.evaluate_script("window.__rmsPlayPause?.();");
+                    } else if msg == "kbd:next" {
+                        let _ = webview.evaluate_script("window.__rmsNextTrack?.();");
+                    } else if msg == "kbd:prev" {
+                        let _ = webview.evaluate_script("window.__rmsPrevTrack?.();");
+                    } else if msg == "kbd:seek_back" {
+                        let _ = webview.evaluate_script("window.__rmsSeekDelta?.(-10);");
+                    } else if msg == "kbd:seek_fwd" {
+                        let _ = webview.evaluate_script("window.__rmsSeekDelta?.(10);");
+                    } else if msg == "kbd:search" {
+                        let _ = webview.focus();
+                        let _ = webview.evaluate_script("window.__rmsOpenSearch?.();");
+                    } else if msg == "kbd:help" {
+                        let _ = webview.focus();
+                        let _ = webview.evaluate_script("window.__rmsToggleShortcutsHelp?.();");
+                    } else if msg == "nav:back" {
+                        let _ = webview.evaluate_script("window.history.back();");
+                    } else if msg == "nav:forward" {
+                        let _ = webview.evaluate_script("window.history.forward();");
                     } else if msg == "dl:ready:1" || msg == "dl:ready:0" {
                         #[cfg(not(target_os = "macos"))]
                         {

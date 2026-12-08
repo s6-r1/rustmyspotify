@@ -6,7 +6,7 @@
 
 - **Developer / Repository:** https://github.com/yvs1n/rustmyspotify
 - **Website:** https://rustmyspotify.yassinr.me/
-- **Current Release:** v0.2.8
+- **Current Release:** v0.2.9
 - **Platforms:** Windows x64 (`rustmyspotify.exe` / `RustMySpotify-win64.zip`), macOS Apple Silicon (`RustMySpotify-macos-arm64.tar.gz`), macOS Intel (`RustMySpotify-macos-x64.tar.gz`), Linux x64 (`RustMySpotify-linux-x64.tar.gz`)
 - **Architecture:** Single compiled Rust binary powered by `tao` + `wry` (`WebView2` / `WKWebView` / `WebKitGTK`), zero Chromium/Electron bundle
 - **License:** MIT
@@ -19,6 +19,8 @@
 4. **Windows Taskbar & OS Media Integration:** Dedicated `AppUserModelID` (`RustMySpotify.Desktop`), Win32 `VS_VERSION_INFO` + `RT_STRING` Relaunch identity, brushed obsidian-copper medallion icons (`16px–256px`), taskbar thumbnail hover toolbar (Previous, Play/Pause, Next, Mute), and hardware media keys.
 5. **One-Click `spotdl` Downloads & Built-In Issue Reporting:** Titlebar download icon triggers a native folder picker and launches `spotdl`; hovering the sidebar profile row reveals **Bug** and **Feedback** buttons opening structured GitHub issue templates with optional screenshot + user-info blur toggles.
 6. **Automatic GitHub Release Updates:** Background startup check queries `api.github.com/repos/yvs1n/rustmyspotify/releases/latest`, verifies executable headers (`MZ`, Mach-O, ELF), stages the payload beside the running binary, and swaps cleanly on exit.
+7. **Full Keyboard Control & Navigation:** Complete keyboard-only operation with `Space` / `K` Play/Pause, `N` / `P` Next/Prev, `J` / `L` / `0`–`9` Seek, `+` / `-` / `M` Volume & Mute, `S` / `R` / `Q` / `Y` / `V` / `D` / `B` / `T` app toggles, `F6` / `F10` region cycling, `Tab` + 2D arrow navigation across sidebar, grids, and tracklists, `Alt+1`–`9` jumps, and `?` shortcuts help overlay.
+8. **Separated Native Top Bar (Windows & Linux):** Dedicated titlebar webview renders window controls and RustMySpotify actions above a tightly bounded Spotify viewport, paired with custom Classic UI logo branding and automatic Premium/Free tier handling.
 
 ## Installation & Build
 

@@ -41,11 +41,29 @@ Clicking the active track in the floating dock opens **Now Playing**, **Queue**,
 </div>
 
 ### 4. Circular Titlebar Icons, Fail-Safe Brave Adblock & Native OS Hooks
-Three subtle circular titlebar icons replace bulky chrome: **Download** (`spotdl`), **Brave Adblock Shield** (live blocked count & toggle on hover/click), and **Per-App Volume** (`0%–100%` slider + mute).
+Three subtle circular titlebar icons replace bulky chrome: **Download** (`spotdl`), **Brave Adblock Shield** (live blocked count & toggle on hover/click), and **Per-App Volume** (`0%–100%` slider + mute). On Windows and Linux, the top bar runs in its own separated native WebView cleanly above the Spotify viewport; Classic mode automatically swaps the top-left badge for RustMySpotify's custom emblem and hides upgrade prompts when running a Premium account.
 
 <div align="center">
 <img src="docs/assets/controls-showcase.png" alt="Zoomed titlebar showing Download, Shield counter, Per-App Volume, Brave Adblock Engine telemetry, and Windows Shell identity" width="840" />
 </div>
+
+---
+
+## Keyboard Controls & Full Keyboard Navigation
+
+Every playback control, view toggle, and list/grid screen is 100% reachable without a mouse. Press **`?`** (or **`Ctrl+/`**) anywhere in the app to open the interactive shortcuts guide:
+
+| Category | Keys | Action |
+| :--- | :--- | :--- |
+| **Playback** | `Space`, `K` | Play / Pause (outside text fields) |
+| **Track Skip** | `N`, `Ctrl+→`, `>` / `P`, `Ctrl+←`, `<` | Next / Previous track |
+| **Seek** | `L`, `Shift+→`, `]` / `J`, `Shift+←`, `[` | Seek forward `+10s` / rewind `-10s` |
+| **Jump Position** | `0` – `9` | Seek to `0%` – `90%` of current track |
+| **Volume & Mute** | `+` / `=`, `Shift+↑` / `-`, `Shift+↓`, `M` | Volume `+5%` / `-5%`, Toggle Mute |
+| **Playback Modes** | `S` / `R` / `Enter` | Toggle Shuffle / Repeat / Play focused track row |
+| **Views & Tools** | `/` or `Ctrl+K`, `Q`, `Y`, `V`, `D`, `B`, `T` | Search, Queue, Lyrics, Now Playing View, `spotdl`, Ad Shield, Fusion/Classic toggle |
+| **Regions & Grid** | `F6` / `Shift+F6`, `F10` / `Alt+T`, `↑ ↓ ← →` | Cycle Sidebar ↔ Main Stage ↔ Player ↔ Top Bar; 2D spatial arrow navigation |
+| **Quick Jumps** | `Alt+1`–`9`, `Alt+←` / `→`, `Esc`, `?` | Jump sections (Home, Search, New, Recent, Artists, Albums, Liked, Made for You, Playlists), Back/Fwd, close overlay, shortcuts modal |
 
 ---
 
@@ -58,6 +76,8 @@ Instead of bundling a separate copy of Chromium like Electron apps, **RustMySpot
 - **Per-App Volume Control:** Adjusts the application volume cleanly through Windows Core Audio (`IAudioSessionControl` / `ISimpleAudioVolume`) on Windows or media gain on macOS & Linux.
 - **One-Click `spotdl` Downloads:** Click **Download** on any track, album, or playlist, pick a destination folder via your native OS dialog, and launch `spotdl` into that directory.
 - **Artwork Downscaling & Low Overhead:** Scales down oversized `i.scdn.co` artwork requests (with automatic original fallback) and keeps idle window/tray memory usage minimal.
+- **Full Keyboard-Only Control:** Control playback (`Space`/`K`/`N`/`P`), seek (`J`/`L`/`0`–`9`), volume (`+`/`-`/`M`), views (`Q`/`Y`/`V`/`/`), and navigate every sidebar item, card grid, tracklist row, slider, and top-bar button via `Tab`, 2D arrow keys, `F6`, and `Alt+1`–`9`.
+- **Separated Native Top Bar (Windows & Linux):** Hosts the window bar in a dedicated top WebView above the Spotify frame so layout boundaries never collide, while Classic skin restores the custom RustMySpotify mark and hides "Explore Premium" on Premium accounts.
 - **Automatic GitHub Release Updates:** Checks `releases/latest` at startup, validates OS executable headers (`MZ` PE / Mach-O / ELF), stages updates beside the binary, and swaps cleanly on exit.
 
 ---
