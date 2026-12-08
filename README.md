@@ -1,90 +1,80 @@
 <div align="center">
 
-<img src="docs/assets/logo-rusted.svg" alt="RustMySpotify brushed obsidian and satin copper logo" width="112" height="112" />
+<img src="docs/assets/logo-rusted.svg" alt="RustMySpotify logo" width="104" height="104" />
 
 # RustMySpotify
 
-**A lightweight, native desktop Spotify client built in Rust for Windows, macOS, and Linux.**  
-Zero Electron bloat. Fail-safe Brave ad blocking. 12-column Fusion UI. Windows Taskbar controls. Per-app audio mixer. Atomic GitHub updates.
+**Native desktop wrapper for Spotify written in Rust (`tao` + `wry`), keeping the stock Spotify interface cleanly framed under a separated 38px OS bar.**
 
 <p>
-<a href="https://github.com/yvs1n/rustmyspotify/releases/latest"><img src="https://img.shields.io/github/v/release/yvs1n/rustmyspotify?style=for-the-badge&color=B56B3B&label=RELEASE" alt="Latest Release"/></a> <a href="https://github.com/yvs1n/rustmyspotify/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/yvs1n/rustmyspotify/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI Status"/></a> <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-2024-A96136?style=for-the-badge&logo=rust&logoColor=white" alt="Built with Rust 2024"/></a> <img src="https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-1C1A19?style=for-the-badge" alt="Windows, macOS, and Linux"/> <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4D4D4D?style=for-the-badge" alt="MIT License"/></a>
+<a href="https://github.com/yvs1n/rustmyspotify/releases/latest"><img src="https://img.shields.io/github/v/release/yvs1n/rustmyspotify?style=for-the-badge&color=B56B3B&label=RELEASE" alt="Latest Release"/></a>
+<a href="https://github.com/yvs1n/rustmyspotify/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/yvs1n/rustmyspotify/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI Status"/></a>
+<a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-2024-A96136?style=for-the-badge&logo=rust&logoColor=white" alt="Built with Rust 2024"/></a>
+<img src="https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-1C1A19?style=for-the-badge" alt="Windows, macOS, and Linux"/>
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4D4D4D?style=for-the-badge" alt="MIT License"/></a>
 </p>
 
 <p>
-<a href="https://rustmyspotify.yassinr.me/"><strong>Live Website &amp; Interactive Window Preview →</strong></a>
+<a href="https://rustmyspotify.yassinr.me/">Website</a> · <a href="https://github.com/yvs1n/rustmyspotify/releases/latest">Releases</a>
 </p>
 
-<img src="docs/assets/app-showcase.png" alt="RustMySpotify Fusion UI Home view running inside a native borderless window" width="900" />
+<img src="docs/assets/app-showcase.png" alt="RustMySpotify running Spotify Web under a separated native Rust top bar on Windows" width="900" />
 
 </div>
 
 ---
 
-## Interface & Feature Showcase
+## Architecture & What Lives in Rust
 
-### 1. Fusion UI Home & 12-Column Responsive Grid
-RustMySpotify defaults to **Fusion UI**, reshaping `open.spotify.com` into a tight 12-column layout with real playlist covers in the left rail, clean category filters, Quick Picks, and a centered floating playback dock. You can toggle back to **Classic Spotify** at any time from the bottom-left footer.
+Instead of embedding a custom Electron/Chromium bundle or rewriting Spotify's UI in thousands of lines of JavaScript, RustMySpotify keeps **all host logic in Rust** (~4,600 lines across 10 Rust modules) and uses a tiny external DOM/CSS bridge (`src/assets/spotify_bridge.js` + `spotify_clean.css`) solely for browser hooks that OS webviews cannot reach natively:
 
-### 2. Compact Monochrome Playlists, Albums & Liked Songs
-Entity pages keep metadata and playback controls cleanly aligned beside the album/playlist artwork—removing oversized gradient banners and wasted vertical whitespace so your tracklist starts immediately.
+| Module | Responsibility |
+| :--- | :--- |
+| [`src/main.rs`](src/main.rs) | Dual-WebView bounds management (38px top bar + lower Spotify viewport on Windows/Linux), window geometry persistence, tray/taskbar/lifecycle loop |
+| [`src/adblock_engine.rs`](src/adblock_engine.rs) | Request filtering via Brave's Rust [`adblock`](https://crates.io/crates/adblock) crate serialized as a disk flatbuffer, keeping Widevine EME + `audio-fa.scdn.co` intact |
+| [`src/platform.rs`](src/platform.rs) | Windows Core Audio per-app mixer (`IAudioSessionManager2` / `ISimpleAudioVolume`), Win32 `AppUserModelID` + `ITaskbarList3` thumbnail transport toolbar, `spotdl` folder/terminal launch, Win32 window screenshot capture |
+| [`src/ipc.rs`](src/ipc.rs) | Strongly-typed `IpcCommand` (`FromStr`) bridge parser & GitHub Issue template URL builder |
+| [`src/shortcuts.rs`](src/shortcuts.rs) | Single-source Rust `SHORTCUTS` registry that generates the `?` Keyboard Controls modal |
+| [`src/icon.rs`](src/icon.rs) / [`src/icon_math.rs`](src/icon_math.rs) | Procedural RGBA window, tray, and taskbar glyph generation |
+| [`src/updater.rs`](src/updater.rs) | Startup GitHub Releases check, OS binary magic-byte header verification (`MZ` / Mach-O / ELF), atomic exit swap |
+| [`src/state.rs`](src/state.rs) | Window geometry & clamped user settings persistence |
 
-<div align="center">
-<img src="docs/assets/view-playlist.png" alt="Compact monochrome playlist view with cover-height actions and tracklist" width="880" />
-</div>
+### Measured Footprint (Windows 11 x64, `v0.3.0`)
 
-### 3. Split Now Playing, Lyrics & Queue + Built-In Bug/Feedback Templates
-Clicking the active track in the floating dock opens **Now Playing**, **Queue**, and **Lyrics** side-by-side. Hovering over your sidebar profile row reveals **Bug** and **Feedback** buttons that open structured GitHub Issue templates with optional screenshot capture and automatic user-info blur toggles.
-
-<div align="center">
-<img src="docs/assets/view-nowplaying.png" alt="Now Playing, synced lyrics, queue split view, and hover-revealed Bug and Feedback sidebar buttons" width="880" />
-</div>
-
-### 4. Circular Titlebar Icons, Fail-Safe Brave Adblock & Native OS Hooks
-Three subtle circular titlebar icons replace bulky chrome: **Download** (`spotdl`), **Brave Adblock Shield** (live blocked count & toggle on hover/click), and **Per-App Volume** (`0%–100%` slider + mute). On Windows and Linux, the top bar runs in its own separated native WebView cleanly above the Spotify viewport; Classic mode automatically swaps the top-left badge for RustMySpotify's custom emblem and hides upgrade prompts when running a Premium account.
-
-<div align="center">
-<img src="docs/assets/controls-showcase.png" alt="Zoomed titlebar showing Download, Shield counter, Per-App Volume, Brave Adblock Engine telemetry, and Windows Shell identity" width="840" />
-</div>
+- **Compiled release binary (`rustmyspotify.exe`):** `3.63 MB`
+- **Rust host process (`rustmyspotify.exe`):** `5.9 MB` private bytes (`53.4 MB` working set with shared OS DLLs)
+- **Embedded WebView2 runtime processes (Spotify React UI + GPU + Network/Utility + 38px bar):** `~783 MB` total private commit while active (`359.9 MB` across 3 Renderers, `216.2 MB` across 2 GPU processes, `97.8 MB` Browser main, `82.6 MB` Utility, `27.0 MB` Network); drops renderer commitment via `MemoryUsageLevel::Low` when minimized or hidden to tray.
 
 ---
 
-## Keyboard Controls & Full Keyboard Navigation
+## Controls & Views
 
-Every playback control, view toggle, and list/grid screen is 100% reachable without a mouse. Press **`?`** (or **`Ctrl+/`**) anywhere in the app to open the interactive shortcuts guide:
+<p align="center">
+<img src="docs/assets/view-controls.png" alt="RustMySpotify app volume mixer popover, account tier status, spotdl controls, and direct GitHub bug/feature actions" width="49%" />
+<img src="docs/assets/view-shortcuts.png" alt="RustMySpotify keyboard shortcuts modal rendered from src/shortcuts.rs" width="49%" />
+</p>
+
+- **Separated Top Bar (Windows & Linux):** `titlebar_webview` renders cleanly above `spotify_webview` so Spotify reloads and responsive width never overlap window controls.
+- **Stock Spotify Cleanup:** Swaps Spotify's navbar mark with the RustMySpotify emblem, strips download-app nags, and detects Free vs. Premium accounts to hide "Explore Premium" prompts cleanly.
+- **Full Keyboard Control & Navigation:** Press **`?`** (or **`Ctrl+/`**) anywhere for the Rust-generated shortcuts modal:
 
 | Category | Keys | Action |
 | :--- | :--- | :--- |
-| **Playback** | `Space`, `K` | Play / Pause (outside text fields) |
+| **Playback** | `Space`, `K` | Play / Pause (outside text/search inputs) |
 | **Track Skip** | `N`, `Ctrl+→`, `>` / `P`, `Ctrl+←`, `<` | Next / Previous track |
 | **Seek** | `L`, `Shift+→`, `]` / `J`, `Shift+←`, `[` | Seek forward `+10s` / rewind `-10s` |
-| **Jump Position** | `0` – `9` | Seek to `0%` – `90%` of current track |
-| **Volume & Mute** | `+` / `=`, `Shift+↑` / `-`, `Shift+↓`, `M` | Volume `+5%` / `-5%`, Toggle Mute |
-| **Playback Modes** | `S` / `R` / `Enter` | Toggle Shuffle / Repeat / Play focused track row |
-| **Views & Tools** | `/` or `Ctrl+K`, `Q`, `Y`, `V`, `D`, `B`, `T` | Search, Queue, Lyrics, Now Playing View, `spotdl`, Ad Shield, Fusion/Classic toggle |
-| **Regions & Grid** | `F6` / `Shift+F6`, `F10` / `Alt+T`, `↑ ↓ ← →` | Cycle Sidebar ↔ Main Stage ↔ Player ↔ Top Bar; 2D spatial arrow navigation |
-| **Quick Jumps** | `Alt+1`–`9`, `Alt+←` / `→`, `Esc`, `?` | Jump sections (Home, Search, New, Recent, Artists, Albums, Liked, Made for You, Playlists), Back/Fwd, close overlay, shortcuts modal |
-
----
-
-## Why RustMySpotify?
-
-Instead of bundling a separate copy of Chromium like Electron apps, **RustMySpotify** compiles down to a single native Rust executable powered by your OS's built-in web runtime (`WebView2` on Windows, `WKWebView` on macOS, `WebKitGTK 4.1` on Linux):
-
-- **Fail-Safe Brave Adblock Engine:** Uses Brave's Rust [`adblock`](https://crates.io/crates/adblock) crate serialized as a disk flatbuffer to block telemetry, beacons, and ad hosts while explicitly preserving Widevine EME license negotiation and `audio-fa.scdn.co` playback streams—falling back to clean runtime ad skip/mute if a regional ad slips through.
-- **Native Windows Identity & Taskbar Controls:** Embeds Win32 `RT_VERSION` + `RT_STRING` resources (`FileDescription = "RustMySpotify"`), binds `RustMySpotify.Desktop` via `SetCurrentProcessExplicitAppUserModelID` + `SHGetPropertyStoreForWindow`, includes brushed obsidian-copper icons (`16px–256px`), and adds taskbar thumbnail buttons (**Previous**, **Play/Pause**, **Next**, **Mute**).
-- **Per-App Volume Control:** Adjusts the application volume cleanly through Windows Core Audio (`IAudioSessionControl` / `ISimpleAudioVolume`) on Windows or media gain on macOS & Linux.
-- **One-Click `spotdl` Downloads:** Click **Download** on any track, album, or playlist, pick a destination folder via your native OS dialog, and launch `spotdl` into that directory.
-- **Artwork Downscaling & Low Overhead:** Scales down oversized `i.scdn.co` artwork requests (with automatic original fallback) and keeps idle window/tray memory usage minimal.
-- **Full Keyboard-Only Control:** Control playback (`Space`/`K`/`N`/`P`), seek (`J`/`L`/`0`–`9`), volume (`+`/`-`/`M`), views (`Q`/`Y`/`V`/`/`), and navigate every sidebar item, card grid, tracklist row, slider, and top-bar button via `Tab`, 2D arrow keys, `F6`, and `Alt+1`–`9`.
-- **Separated Native Top Bar (Windows & Linux):** Hosts the window bar in a dedicated top WebView above the Spotify frame so layout boundaries never collide, while Classic skin restores the custom RustMySpotify mark and hides "Explore Premium" on Premium accounts.
-- **Automatic GitHub Release Updates:** Checks `releases/latest` at startup, validates OS executable headers (`MZ` PE / Mach-O / ELF), stages updates beside the binary, and swaps cleanly on exit.
+| **Jump Position** | `0` – `9` | Seek to `0%` – `90%` |
+| **Volume & Mute** | `+` / `=`, `Shift+↑` / `-`, `Shift+↓`, `M` | App Volume `+5%` / `-5%`, Toggle Mute |
+| **Playback Modes** | `S` / `R` / `Enter` | Shuffle / Repeat / Play focused track row |
+| **Views & Tools** | `/` or `Ctrl+K`, `Q`, `Y`, `V`, `D`, `B` | Search, Queue, Lyrics, Now Playing View, `spotdl`, Ad Shield |
+| **Regions & Grid** | `F6` / `Shift+F6`, `F10` / `Alt+T`, `↑ ↓ ← →` | Cycle Sidebar ↔ Main ↔ Player ↔ Top Bar; 2D spatial arrow navigation |
+| **History & Jumps** | `Alt+1`–`5`, `Alt+←` / `→`, `Esc`, `?` | Jump Home / Search / Liked / New / Playlists, Back/Fwd, close overlay, shortcuts sheet |
 
 ---
 
 ## Downloads
 
-Prebuilt binaries and archives for Windows, macOS, and Linux are published automatically on [GitHub Releases](https://github.com/yvs1n/rustmyspotify/releases/latest):
+Prebuilt binaries for Windows, macOS, and Linux are published automatically on [GitHub Releases](https://github.com/yvs1n/rustmyspotify/releases/latest):
 
 | Platform | Runtime | Release Asset |
 | :--- | :--- | :--- |
@@ -93,68 +83,46 @@ Prebuilt binaries and archives for Windows, macOS, and Linux are published autom
 | **macOS (Intel / x64)** | Apple WKWebView (built-in) | [`RustMySpotify-macos-x64.tar.gz`](https://github.com/yvs1n/rustmyspotify/releases/latest/download/RustMySpotify-macos-x64.tar.gz) |
 | **Linux (x64)** | WebKitGTK 4.1 + GTK3 | [`RustMySpotify-linux-x64.tar.gz`](https://github.com/yvs1n/rustmyspotify/releases/latest/download/RustMySpotify-linux-x64.tar.gz) |
 
-Every release includes `SHA256SUMS.txt` for binary verification.
+Every release ships `SHA256SUMS.txt` for binary verification.
 
-> **macOS Gatekeeper note:** Builds are ad-hoc code-signed (`codesign --force --deep --sign -`). If your browser marks the archive with `com.apple.quarantine`, clear the quarantine flag once after extracting:
+> **macOS Gatekeeper note:** Builds are ad-hoc signed (`codesign --force --deep --sign -`). If macOS quarantines the archive:
 > ```bash
 > xattr -cr RustMySpotify.app && open RustMySpotify.app
 > ```
 
-### Optional: Enabling `spotdl` Downloads
+### Optional: `spotdl` Downloads
 
-If you want to use the circular **Download** button in the titlebar:
+If you want to use the titlebar Download button:
 
 ```bash
 pip install spotdl
 ```
 
-Make sure `spotdl` (and `ffmpeg`) is accessible in your system `PATH` or Python Scripts folder.
+Ensure `spotdl` and `ffmpeg` are on your `PATH`.
 
 ---
 
 ## Building from Source
 
-Requires the **Rust 2024** toolchain (`rustup`):
-
-### Windows / macOS
+Requires the **Rust 2024** toolchain:
 
 ```bash
 git clone https://github.com/yvs1n/rustmyspotify.git
 cd rustmyspotify
-cargo build --release --locked
-```
-
-### Linux (Ubuntu / Debian)
-
-Install the GTK3 + WebKitGTK 4.1 development dependencies first:
-
-```bash
-sudo apt-get update
-sudo apt-get install -y \
-  libwebkit2gtk-4.1-dev \
-  libgtk-3-dev \
-  libayatana-appindicator3-dev \
-  libsoup-3.0-dev \
-  librsvg2-dev \
-  libxdo-dev
-
-cargo build --release --locked
-```
-
-Run tests locally with:
-
-```bash
 cargo test --locked
+cargo build --release --locked
 ```
 
----
+On **Ubuntu / Debian**, install WebKitGTK 4.1 + GTK3 development libraries first:
 
-## Static Website (`docs/`)
-
-The landing page lives inside `docs/` (`index.html`, `styles.css`, `app.js`, `og-preview.png`, `assets/`, `robots.txt`, `sitemap.xml`, `llms.txt`, `_headers`) and deploys on **Cloudflare Pages** (publish directory: `docs`).
+```bash
+sudo apt-get update && sudo apt-get install -y \
+  libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+  libsoup-3.0-dev librsvg2-dev libxdo-dev
+```
 
 ---
 
 ## Disclaimer
 
-RustMySpotify is an independent open-source project by [yassinr.me](https://yassinr.me) under the [MIT License](LICENSE) and is not affiliated with, endorsed by, or sponsored by Spotify AB. It wraps `open.spotify.com` in your operating system's native webview.
+Independent open-source wrapper by [yassinr.me](https://yassinr.me) under the [MIT License](LICENSE). Not affiliated with Spotify AB. Wraps `open.spotify.com` in your OS webview runtime.

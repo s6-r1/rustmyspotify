@@ -3,10 +3,10 @@
 mod adblock_engine;
 mod icon;
 mod icon_math;
-#[cfg(target_os = "macos")]
-mod macos_glass;
+mod ipc;
 mod platform;
 mod scripts;
+mod shortcuts;
 mod state;
 mod updater;
 
@@ -54,7 +54,6 @@ use wry::{
     WebViewExtWindows,
 };
 
-const FEEDBACK_ISSUE_URL: &str = "https://github.com/yvs1n/rustmyspotify/issues/new?template=feature_request.yml&title=%5BFeature%5D%3A+";
 #[cfg(not(target_os = "macos"))]
 const TITLEBAR_HEIGHT: u32 = 38;
 
@@ -96,10 +95,6 @@ enum UserEvent {
     Taskbar(TaskbarCommand),
     TrayClick(TrayIconEvent),
     TrayMenu(MenuEvent),
-    #[cfg(target_os = "macos")]
-    NativeBar(macos_glass::NativeBarAction),
-    #[cfg(target_os = "macos")]
-    ArtworkLoaded(String, Vec<u8>),
 }
 
 fn main() {
@@ -252,10 +247,11 @@ fn main() {
         bar
     };
 
+    let base_init_script = scripts::build_init_script();
     #[cfg(not(target_os = "macos"))]
-    let spotify_init_script = format!("window.__rmsSeparateBar = true;\n{}", scripts::INIT_SCRIPT);
+    let spotify_init_script = format!("window.__rmsSeparateBar = true;\n{base_init_script}");
     #[cfg(target_os = "macos")]
-    let spotify_init_script = scripts::INIT_SCRIPT.to_string();
+    let spotify_init_script = base_init_script;
 
     let title_proxy = event_loop.create_proxy();
     let load_proxy = event_loop.create_proxy();
@@ -356,26 +352,6 @@ fn main() {
         .build_gtk(&gtk_fixed)
         .expect("Failed to initialize embedded WebKitGTK");
 
-    #[cfg(target_os = "macos")]
-    let native_np_bar = {
-        let logical = window.inner_size().to_logical::<f64>(window.scale_factor());
-        let np_proxy = event_loop.create_proxy();
-        let bar = macos_glass::MacOsNowPlayingBar::new(
-            window.ns_window(),
-            logical.width,
-            logical.height,
-            settings.app_volume,
-            settings.app_muted,
-            move |action| {
-                let _ = np_proxy.send_event(UserEvent::NativeBar(action));
-            },
-        );
-        if let Some(ref b) = bar {
-            b.set_visible(settings.redesign_enabled);
-        }
-        bar
-    };
-
     #[cfg(target_os = "windows")]
     install_webview2_adblocker(
         &webview,
@@ -429,11 +405,6 @@ fn main() {
         true,
         None,
     );
-    let item_layout = MenuItem::new(
-        format_layout_menu_label(settings.redesign_enabled),
-        true,
-        None,
-    );
     let item_edit_filters = MenuItem::new("Edit Custom Filters...", true, None);
     let item_reload_filters = MenuItem::new("Reload Filters", true, None);
     let item_update = MenuItem::new(
@@ -454,7 +425,6 @@ fn main() {
         &vol_submenu,
         &PredefinedMenuItem::separator(),
         &item_shield,
-        &item_layout,
         &item_edit_filters,
         &item_reload_filters,
         &PredefinedMenuItem::separator(),
@@ -475,7 +445,6 @@ fn main() {
     let vol_25_id = item_vol_25.id().clone();
     let vol_10_id = item_vol_10.id().clone();
     let shield_id = item_shield.id().clone();
-    let layout_id = item_layout.id().clone();
     let edit_filters_id = item_edit_filters.id().clone();
     let reload_filters_id = item_reload_filters.id().clone();
     let update_id = item_update.id().clone();
@@ -551,11 +520,6 @@ fn main() {
                     let logical = window.inner_size().to_logical::<u32>(window.scale_factor());
                     let _ = titlebar_webview.set_bounds(titlebar_bounds(logical.width));
                     let _ = webview.set_bounds(spotify_bounds(logical.width, logical.height));
-                }
-                #[cfg(target_os = "macos")]
-                if let Some(ref b) = native_np_bar {
-                    let logical = window.inner_size().to_logical::<f64>(window.scale_factor());
-                    b.resize_window(logical.width, logical.height);
                 }
                 #[cfg(target_os = "windows")]
                 {
@@ -670,13 +634,94 @@ fn main() {
                     );
                 }
                 UserEvent::IpcMessage(msg) => {
-                    if msg == "retry" {
-                        let _ = webview.load_url(scripts::SPOTIFY_URL);
-                    } else if msg == "bar:ready" {
-                        #[cfg(not(target_os = "macos"))]
-                        {
-                            sync_webview_state(
-                                &titlebar_webview,
+                    let Ok(cmd) = msg.parse::<ipc::IpcCommand>() else {
+                        return;
+                    };
+                    match cmd {
+                        ipc::IpcCommand::Retry => {
+                            let _ = webview.load_url(scripts::SPOTIFY_URL);
+                        }
+                        ipc::IpcCommand::BarReady => {
+                            #[cfg(not(target_os = "macos"))]
+                            {
+                                sync_webview_state(
+                                    &titlebar_webview,
+                                    shield_enabled.get(),
+                                    blocked_count.get(),
+                                    &settings,
+                                    window.is_maximized(),
+                                    staged_update.as_ref().map(|u| u.version.as_str()),
+                                    spotdl_available,
+                                    &account_tier,
+                                );
+                                let _ = titlebar_webview.evaluate_script(&format!(
+                                    "window.__rmsSync?.({{canDownload:{last_dl_ready}}});window.__rmsBarTitle?.({});",
+                                    js_quote(&current_title)
+                                ));
+                            }
+                        }
+                        ipc::IpcCommand::BarToggleVol => {
+                            let _ = webview.focus();
+                            let _ = webview.evaluate_script("window.__rmsToggleBarPopover?.();");
+                        }
+                        ipc::IpcCommand::BarDlClick => {
+                            let _ = webview.evaluate_script("window.__rmsTriggerBarDownload?.();");
+                        }
+                        ipc::IpcCommand::FocusSpotify => {
+                            let _ = webview.focus();
+                        }
+                        ipc::IpcCommand::FocusBar => {
+                            #[cfg(not(target_os = "macos"))]
+                            {
+                                let _ = titlebar_webview.focus();
+                                let _ = titlebar_webview.evaluate_script("window.__rmsFocusBar?.();");
+                            }
+                        }
+                        ipc::IpcCommand::KbdPlayPause => {
+                            let _ = webview.evaluate_script("window.__rmsPlayPause?.();");
+                        }
+                        ipc::IpcCommand::KbdNext => {
+                            let _ = webview.evaluate_script("window.__rmsNextTrack?.();");
+                        }
+                        ipc::IpcCommand::KbdPrev => {
+                            let _ = webview.evaluate_script("window.__rmsPrevTrack?.();");
+                        }
+                        ipc::IpcCommand::KbdSeekBack => {
+                            let _ = webview.evaluate_script("window.__rmsSeekDelta?.(-10);");
+                        }
+                        ipc::IpcCommand::KbdSeekFwd => {
+                            let _ = webview.evaluate_script("window.__rmsSeekDelta?.(10);");
+                        }
+                        ipc::IpcCommand::KbdSearch => {
+                            let _ = webview.focus();
+                            let _ = webview.evaluate_script("window.__rmsOpenSearch?.();");
+                        }
+                        ipc::IpcCommand::KbdHelp => {
+                            let _ = webview.focus();
+                            let _ = webview.evaluate_script("window.__rmsToggleShortcutsHelp?.();");
+                        }
+                        ipc::IpcCommand::NavBack => {
+                            let _ = webview.evaluate_script("window.history.back();");
+                        }
+                        ipc::IpcCommand::NavForward => {
+                            let _ = webview.evaluate_script("window.history.forward();");
+                        }
+                        ipc::IpcCommand::DlReady(ready) => {
+                            #[cfg(not(target_os = "macos"))]
+                            {
+                                last_dl_ready = ready;
+                                let _ = titlebar_webview.evaluate_script(&format!(
+                                    "window.__rmsSync?.({{canDownload:{last_dl_ready}}});"
+                                ));
+                            }
+                            #[cfg(target_os = "macos")]
+                            let _ = ready;
+                        }
+                        ipc::IpcCommand::UiReady => {
+                            spotdl_available = platform::is_spotdl_installed();
+                            sync_all_views(
+                                &webview,
+                                titlebar_opt,
                                 shield_enabled.get(),
                                 blocked_count.get(),
                                 &settings,
@@ -685,247 +730,235 @@ fn main() {
                                 spotdl_available,
                                 &account_tier,
                             );
-                            let _ = titlebar_webview.evaluate_script(&format!(
-                                "window.__rmsSync?.({{canDownload:{last_dl_ready}}});window.__rmsBarTitle?.({});",
-                                js_quote(&current_title)
-                            ));
                         }
-                    } else if msg == "bar:toggle_vol" {
-                        let _ = webview.focus();
-                        let _ = webview.evaluate_script("window.__rmsToggleBarPopover?.();");
-                    } else if msg == "bar:dl_click" {
-                        let _ = webview.evaluate_script("window.__rmsTriggerBarDownload?.();");
-                    } else if msg == "nav:focus_spotify" {
-                        let _ = webview.focus();
-                    } else if msg == "nav:focus_bar" {
-                        #[cfg(not(target_os = "macos"))]
-                        {
-                            let _ = titlebar_webview.focus();
-                            let _ = titlebar_webview.evaluate_script("window.__rmsFocusBar?.();");
+                        ipc::IpcCommand::UpdateApply => {
+                            if let Some(ref update) = staged_update
+                                && updater::apply_staged_update(&update.staged_path, true)
+                            {
+                                staged_update = None;
+                                save_state_and_exit(
+                                    &window,
+                                    &mut geometry,
+                                    &geom_path,
+                                    &settings,
+                                    &app_cfg_path,
+                                    None,
+                                );
+                                *control_flow = ControlFlow::Exit;
+                            }
                         }
-                    } else if msg == "kbd:play_pause" {
-                        let _ = webview.evaluate_script("window.__rmsPlayPause?.();");
-                    } else if msg == "kbd:next" {
-                        let _ = webview.evaluate_script("window.__rmsNextTrack?.();");
-                    } else if msg == "kbd:prev" {
-                        let _ = webview.evaluate_script("window.__rmsPrevTrack?.();");
-                    } else if msg == "kbd:seek_back" {
-                        let _ = webview.evaluate_script("window.__rmsSeekDelta?.(-10);");
-                    } else if msg == "kbd:seek_fwd" {
-                        let _ = webview.evaluate_script("window.__rmsSeekDelta?.(10);");
-                    } else if msg == "kbd:search" {
-                        let _ = webview.focus();
-                        let _ = webview.evaluate_script("window.__rmsOpenSearch?.();");
-                    } else if msg == "kbd:help" {
-                        let _ = webview.focus();
-                        let _ = webview.evaluate_script("window.__rmsToggleShortcutsHelp?.();");
-                    } else if msg == "nav:back" {
-                        let _ = webview.evaluate_script("window.history.back();");
-                    } else if msg == "nav:forward" {
-                        let _ = webview.evaluate_script("window.history.forward();");
-                    } else if msg == "dl:ready:1" || msg == "dl:ready:0" {
-                        #[cfg(not(target_os = "macos"))]
-                        {
-                            last_dl_ready = msg == "dl:ready:1";
-                            let _ = titlebar_webview.evaluate_script(&format!(
-                                "window.__rmsSync?.({{canDownload:{last_dl_ready}}});"
-                            ));
+                        ipc::IpcCommand::WinDrag => {
+                            let _ = window.drag_window();
                         }
-                    } else if msg == "ui:ready" {
-                        spotdl_available = platform::is_spotdl_installed();
-                        sync_all_views(
-                            &webview,
-                            titlebar_opt,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &settings,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                    } else if msg == "layout:toggle" {
-                        settings.redesign_enabled = !settings.redesign_enabled;
-                        settings.save(&app_cfg_path);
-                        #[cfg(target_os = "macos")]
-                        if let Some(ref b) = native_np_bar {
-                            b.set_visible(settings.redesign_enabled);
+                        ipc::IpcCommand::WinMinimize => {
+                            window.set_minimized(true);
+                            #[cfg(target_os = "windows")]
+                            let _ = webview.set_memory_usage_level(MemoryUsageLevel::Low);
                         }
-                        item_layout.set_text(format_layout_menu_label(settings.redesign_enabled));
-                        sync_all_views(
-                            &webview,
-                            titlebar_opt,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &settings,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                        send_toast(
-                            &webview,
-                            titlebar_opt,
-                            if settings.redesign_enabled {
-                                "Fusion UI enabled"
-                            } else {
-                                "Default Spotify UI restored"
-                            },
-                        );
-                    } else if msg == "update:apply" {
-                        if let Some(ref update) = staged_update
-                            && updater::apply_staged_update(&update.staged_path, true)
-                        {
-                            staged_update = None;
+                        ipc::IpcCommand::AdSkipped => {
+                            let count = blocked_count.get().saturating_add(1);
+                            blocked_count.set(count);
+                            item_shield.set_text(format_shield_menu_label(shield_enabled.get(), count));
+                            sync_all_views(
+                                &webview,
+                                titlebar_opt,
+                                shield_enabled.get(),
+                                count,
+                                &settings,
+                                window.is_maximized(),
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                                spotdl_available,
+                                &account_tier,
+                            );
+                        }
+                        ipc::IpcCommand::WinMaximize => {
+                            let next_max = !window.is_maximized();
+                            window.set_maximized(next_max);
+                            sync_all_views(
+                                &webview,
+                                titlebar_opt,
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                &settings,
+                                next_max,
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                                spotdl_available,
+                                &account_tier,
+                            );
+                        }
+                        ipc::IpcCommand::WinClose => {
                             save_state_and_exit(
                                 &window,
                                 &mut geometry,
                                 &geom_path,
                                 &settings,
                                 &app_cfg_path,
-                                None,
+                                staged_update.take(),
                             );
                             *control_flow = ControlFlow::Exit;
                         }
-                    } else if msg == "win:drag" {
-                        let _ = window.drag_window();
-                    } else if msg == "win:minimize" {
-                        window.set_minimized(true);
-                        #[cfg(target_os = "windows")]
-                        let _ = webview.set_memory_usage_level(MemoryUsageLevel::Low);
-                    } else if msg == "ad:skipped" {
-                        let count = blocked_count.get().saturating_add(1);
-                        blocked_count.set(count);
-                        item_shield.set_text(format_shield_menu_label(shield_enabled.get(), count));
-                        sync_all_views(
-                            &webview,
-                            titlebar_opt,
-                            shield_enabled.get(),
-                            count,
-                            &settings,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                    } else if msg == "win:maximize" {
-                        let next_max = !window.is_maximized();
-                        window.set_maximized(next_max);
-                        sync_all_views(
-                            &webview,
-                            titlebar_opt,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &settings,
-                            next_max,
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                    } else if msg == "win:close" {
-                        save_state_and_exit(
-                            &window,
-                            &mut geometry,
-                            &geom_path,
-                            &settings,
-                            &app_cfg_path,
-                            staged_update.take(),
-                        );
-                        *control_flow = ControlFlow::Exit;
-                    } else if let Some(raw_url) = msg.strip_prefix("spotdl:") {
-                        if let Some(clean_url) = platform::sanitize_spotify_media_url(raw_url) {
-                            if let Some(folder) =
-                                platform::pick_download_folder(hwnd, settings.download_dir.as_deref())
-                            {
-                                settings.download_dir = Some(folder.clone());
-                                settings.save(&app_cfg_path);
-                                if platform::launch_spotdl_in_cmd(&clean_url, &folder) {
-                                    send_toast(&webview, titlebar_opt, "Started spotdl in cmd");
-                                } else {
-                                    send_toast(&webview, titlebar_opt, "Failed to launch cmd");
+                        ipc::IpcCommand::SpotdlDownload(raw_url) => {
+                            if let Some(clean_url) = platform::sanitize_spotify_media_url(&raw_url) {
+                                if let Some(folder) =
+                                    platform::pick_download_folder(hwnd, settings.download_dir.as_deref())
+                                {
+                                    settings.download_dir = Some(folder.clone());
+                                    settings.save(&app_cfg_path);
+                                    if platform::launch_spotdl_in_cmd(&clean_url, &folder) {
+                                        send_toast(&webview, titlebar_opt, "Started spotdl in cmd");
+                                    } else {
+                                        send_toast(&webview, titlebar_opt, "Failed to launch cmd");
+                                    }
                                 }
+                            } else {
+                                send_toast(&webview, titlebar_opt, "Open a song, playlist, or album first");
                             }
-                        } else {
-                            send_toast(&webview, titlebar_opt, "Open a song, playlist, or album first");
                         }
-                    } else if msg == "state:playing" {
-                        is_playing = true;
-                        if let Some(ref mut bar) = taskbar_bar {
-                            bar.update_state(true, settings.app_volume, settings.app_muted);
+                        ipc::IpcCommand::StatePlaying => {
+                            is_playing = true;
+                            if let Some(ref mut bar) = taskbar_bar {
+                                bar.update_state(true, settings.app_volume, settings.app_muted);
+                            }
+                            platform::apply_app_volume(settings.app_volume, settings.app_muted);
                         }
-                        platform::apply_app_volume(settings.app_volume, settings.app_muted);
-                    } else if msg == "state:paused" {
-                        is_playing = false;
-                        if let Some(ref mut bar) = taskbar_bar {
-                            bar.update_state(false, settings.app_volume, settings.app_muted);
+                        ipc::IpcCommand::StatePaused => {
+                            is_playing = false;
+                            if let Some(ref mut bar) = taskbar_bar {
+                                bar.update_state(false, settings.app_volume, settings.app_muted);
+                            }
                         }
-                    } else if msg == "open:feedback" {
-                        platform::open_external_url(FEEDBACK_ISSUE_URL);
-                    } else if let Some(issue_url) = msg.strip_prefix("feedback_capture:") {
-                        if issue_url.starts_with("https://github.com/yvs1n/rustmyspotify/issues/new") {
-                            let snap_path = data_dir.join("bug-report-screenshot.png");
-                            let captured = platform::capture_window_screenshot_to_clipboard(hwnd, &snap_path);
-                            platform::open_external_url(issue_url);
-                            let _ = webview.evaluate_script(&format!(
-                                "window.__rmsAfterScreenshot?.({captured});"
-                            ));
+                        ipc::IpcCommand::OpenFeedback { kind, capture } => {
+                            let captured = if capture {
+                                let snap_path = data_dir.join("bug-report-screenshot.png");
+                                platform::capture_window_screenshot_to_clipboard(hwnd, &snap_path)
+                            } else {
+                                false
+                            };
+                            let issue_url = ipc::build_github_issue_url(
+                                kind,
+                                std::env::consts::OS,
+                                updater::CURRENT_VERSION,
+                                &account_tier,
+                                shield_enabled.get(),
+                                captured,
+                            );
+                            platform::open_external_url(&issue_url);
+                            if captured {
+                                send_toast(
+                                    &webview,
+                                    titlebar_opt,
+                                    "GitHub opened • Screenshot copied (paste Ctrl+V)",
+                                );
+                            }
+                        }
+                        ipc::IpcCommand::FeedbackCaptureUrl(issue_url) => {
+                            if issue_url.starts_with("https://github.com/yvs1n/rustmyspotify/issues/new") {
+                                let snap_path = data_dir.join("bug-report-screenshot.png");
+                                let captured = platform::capture_window_screenshot_to_clipboard(hwnd, &snap_path);
+                                platform::open_external_url(&issue_url);
+                                send_toast(
+                                    &webview,
+                                    titlebar_opt,
+                                    if captured {
+                                        "GitHub opened • Screenshot copied (paste Ctrl+V)"
+                                    } else {
+                                        "Opened GitHub issue template"
+                                    },
+                                );
+                            }
+                        }
+                        ipc::IpcCommand::FeedbackOpenUrl(issue_url) => {
+                            if issue_url.starts_with("https://github.com/yvs1n/rustmyspotify/issues/new") {
+                                platform::open_external_url(&issue_url);
+                            }
+                        }
+                        ipc::IpcCommand::SpotdlDisable => {
+                            settings.spotdl_enabled = false;
+                            settings.save(&app_cfg_path);
+                            sync_all_views(
+                                &webview,
+                                titlebar_opt,
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                &settings,
+                                window.is_maximized(),
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                                spotdl_available,
+                                &account_tier,
+                            );
+                            send_toast(&webview, titlebar_opt, "Downloads disabled");
+                        }
+                        ipc::IpcCommand::SpotdlToggle => {
+                            settings.spotdl_enabled = !settings.spotdl_enabled;
+                            spotdl_available = platform::is_spotdl_installed();
+                            settings.save(&app_cfg_path);
+                            sync_all_views(
+                                &webview,
+                                titlebar_opt,
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                &settings,
+                                window.is_maximized(),
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                                spotdl_available,
+                                &account_tier,
+                            );
                             send_toast(
                                 &webview,
                                 titlebar_opt,
-                                if captured {
-                                    "GitHub opened • Screenshot copied (paste Ctrl+V)"
+                                if settings.spotdl_enabled {
+                                    "Downloads enabled"
                                 } else {
-                                    "Opened GitHub issue template"
+                                    "Downloads disabled"
                                 },
                             );
                         }
-                    } else if let Some(issue_url) = msg.strip_prefix("feedback_open:") {
-                        if issue_url.starts_with("https://github.com/yvs1n/rustmyspotify/issues/new") {
-                            platform::open_external_url(issue_url);
-                        }
-                    } else if msg == "spotdl:disable" {
-                        settings.spotdl_enabled = false;
-                        settings.save(&app_cfg_path);
-                        sync_all_views(
-                            &webview,
-                            titlebar_opt,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &settings,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                        send_toast(&webview, titlebar_opt, "Downloads disabled");
-                    } else if msg == "spotdl:toggle" {
-                        settings.spotdl_enabled = !settings.spotdl_enabled;
-                        spotdl_available = platform::is_spotdl_installed();
-                        settings.save(&app_cfg_path);
-                        sync_all_views(
-                            &webview,
-                            titlebar_opt,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &settings,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                        send_toast(
-                            &webview,
-                            titlebar_opt,
-                            if settings.spotdl_enabled {
-                                "Downloads enabled"
+                        ipc::IpcCommand::AccountTier(tier) => {
+                            account_tier = tier;
+                            let desired_shield = account_tier == "free";
+                            if !manual_shield_override && shield_enabled.get() != desired_shield {
+                                set_shield_enabled(
+                                    &webview,
+                                    titlebar_opt,
+                                    &adblock.borrow(),
+                                    &shield_enabled,
+                                    &blocked_count,
+                                    &current_url.borrow(),
+                                    &mut settings,
+                                    &app_cfg_path,
+                                    &item_shield,
+                                    window.is_maximized(),
+                                    staged_update.as_ref().map(|u| u.version.as_str()),
+                                    spotdl_available,
+                                    &account_tier,
+                                    desired_shield,
+                                );
+                                send_toast(
+                                    &webview,
+                                    titlebar_opt,
+                                    if desired_shield {
+                                        "Spotify Free — Ad Shield on"
+                                    } else {
+                                        "Spotify Premium — Ad Shield off"
+                                    },
+                                );
                             } else {
-                                "Downloads disabled"
-                            },
-                        );
-                    } else if msg == "account:premium" || msg == "account:free" {
-                        account_tier = msg.strip_prefix("account:").unwrap_or("unknown").to_string();
-                        let desired_shield = account_tier == "free";
-                        if !manual_shield_override && shield_enabled.get() != desired_shield {
+                                sync_all_views(
+                                    &webview,
+                                    titlebar_opt,
+                                    shield_enabled.get(),
+                                    blocked_count.get(),
+                                    &settings,
+                                    window.is_maximized(),
+                                    staged_update.as_ref().map(|u| u.version.as_str()),
+                                    spotdl_available,
+                                    &account_tier,
+                                );
+                            }
+                        }
+                        ipc::IpcCommand::ShieldToggle => {
+                            manual_shield_override = true;
+                            let next = !shield_enabled.get();
                             set_shield_enabled(
                                 &webview,
                                 titlebar_opt,
@@ -940,80 +973,32 @@ fn main() {
                                 staged_update.as_ref().map(|u| u.version.as_str()),
                                 spotdl_available,
                                 &account_tier,
-                                desired_shield,
+                                next,
                             );
-                            send_toast(
+                        }
+                        ipc::IpcCommand::MuteToggle => {
+                            settings.app_muted = !settings.app_muted;
+                            apply_and_sync_volume(
                                 &webview,
                                 titlebar_opt,
-                                if desired_shield {
-                                    "Spotify Free — Ad Shield on"
-                                } else {
-                                    "Spotify Premium — Ad Shield off"
-                                },
-                            );
-                        } else {
-                            sync_all_views(
-                                &webview,
-                                titlebar_opt,
+                                &mut settings,
+                                &app_cfg_path,
                                 shield_enabled.get(),
                                 blocked_count.get(),
-                                &settings,
+                                &vol_submenu,
+                                &item_vol_mute,
+                                &mut taskbar_bar,
+                                is_playing,
                                 window.is_maximized(),
                                 staged_update.as_ref().map(|u| u.version.as_str()),
                                 spotdl_available,
                                 &account_tier,
                             );
                         }
-                    } else if msg == "shield:toggle" {
-                        manual_shield_override = true;
-                        let next = !shield_enabled.get();
-                        set_shield_enabled(
-                            &webview,
-                            titlebar_opt,
-                            &adblock.borrow(),
-                            &shield_enabled,
-                            &blocked_count,
-                            &current_url.borrow(),
-                            &mut settings,
-                            &app_cfg_path,
-                            &item_shield,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                            next,
-                        );
-                    } else if msg == "mute:toggle" {
-                        settings.app_muted = !settings.app_muted;
-                        #[cfg(target_os = "macos")]
-                        if let Some(ref b) = native_np_bar {
-                            b.sync_volume(settings.app_volume, settings.app_muted);
-                        }
-                        apply_and_sync_volume(
-                            &webview,
-                            titlebar_opt,
-                            &mut settings,
-                            &app_cfg_path,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &vol_submenu,
-                            &item_vol_mute,
-                            &mut taskbar_bar,
-                            is_playing,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                    } else if let Some(val_str) = msg.strip_prefix("volume:") {
-                        if let Ok(v) = val_str.trim().parse::<u8>() {
-                            settings.app_volume = v.min(100);
+                        ipc::IpcCommand::VolumeSet(v) => {
+                            settings.app_volume = v;
                             if settings.app_volume > 0 && settings.app_muted {
                                 settings.app_muted = false;
-                            }
-                            #[cfg(target_os = "macos")]
-                            if let Some(ref b) = native_np_bar {
-                                b.sync_volume(settings.app_volume, settings.app_muted);
                             }
                             apply_and_sync_volume(
                                 &webview,
@@ -1032,17 +1017,12 @@ fn main() {
                                 &account_tier,
                             );
                         }
-                    } else if let Some(delta_str) = msg.strip_prefix("volume_delta:") {
-                        if let Ok(delta) = delta_str.trim().parse::<i16>() {
+                        ipc::IpcCommand::VolumeDelta(delta) => {
                             let next = (i16::from(settings.app_volume) + delta).clamp(0, 100) as u8;
                             settings.app_volume = next;
                             if next > 0 && settings.app_muted {
                                 settings.app_muted = false;
                             }
-                            #[cfg(target_os = "macos")]
-                            if let Some(ref b) = native_np_bar {
-                                b.sync_volume(settings.app_volume, settings.app_muted);
-                            }
                             apply_and_sync_volume(
                                 &webview,
                                 titlebar_opt,
@@ -1060,243 +1040,11 @@ fn main() {
                                 &account_tier,
                             );
                         }
-                    } else if msg == "ui:dismiss_popovers" {
-                        #[cfg(target_os = "macos")]
-                        if let Some(ref b) = native_np_bar {
-                            b.dismiss_popovers();
+                        ipc::IpcCommand::Toast(toast_msg) => {
+                            send_toast(&webview, titlebar_opt, &toast_msg);
                         }
-                    } else if msg == "ui:toggle_settings" {
-                        #[cfg(target_os = "macos")]
-                        if let Some(ref b) = native_np_bar {
-                            b.sync_settings(
-                                shield_enabled.get(),
-                                blocked_count.get(),
-                                settings.redesign_enabled,
-                                settings.spotdl_enabled,
-                                &account_tier,
-                                staged_update.as_ref().map(|u| u.version.as_str()),
-                            );
-                            b.toggle_settings_panel();
-                        }
-                    } else if let Some(toast_msg) = msg.strip_prefix("toast:") {
-                        send_toast(&webview, titlebar_opt, toast_msg);
-                    } else if let Some(np_payload) = msg.strip_prefix("np:") {
-                        #[cfg(target_os = "macos")]
-                        if let Some(ref b) = native_np_bar {
-                            let mut parsed = macos_glass::parse_now_playing_ipc(np_payload);
-                            parsed.visible = parsed.visible && settings.redesign_enabled;
-                            if let Some(art_url) = b.sync_playback(&parsed) {
-                                let art_proxy = update_proxy.clone();
-                                std::thread::spawn(move || {
-                                    if let Some(bytes) = macos_glass::fetch_https_bytes(&art_url) {
-                                        let _ = art_proxy.send_event(UserEvent::ArtworkLoaded(art_url, bytes));
-                                    }
-                                });
-                            }
-                        }
-                        #[cfg(not(target_os = "macos"))]
-                        let _ = np_payload;
                     }
                 }
-                #[cfg(target_os = "macos")]
-                UserEvent::ArtworkLoaded(url, bytes) => {
-                    if let Some(ref b) = native_np_bar {
-                        b.set_artwork_bytes(&url, &bytes);
-                    }
-                }
-                #[cfg(target_os = "macos")]
-                UserEvent::NativeBar(action) => match action {
-                    macos_glass::NativeBarAction::PlayPause => {
-                        let _ = webview.evaluate_script(scripts::JS_PLAY_PAUSE);
-                    }
-                    macos_glass::NativeBarAction::Prev => {
-                        let _ = webview.evaluate_script(scripts::JS_PREV_TRACK);
-                    }
-                    macos_glass::NativeBarAction::Next => {
-                        let _ = webview.evaluate_script(scripts::JS_NEXT_TRACK);
-                    }
-                    macos_glass::NativeBarAction::Shuffle => {
-                        let _ = webview.evaluate_script("window.__rmsToggleShuffle?.();");
-                    }
-                    macos_glass::NativeBarAction::Repeat => {
-                        let _ = webview.evaluate_script("window.__rmsToggleRepeat?.();");
-                    }
-                    macos_glass::NativeBarAction::ToggleQueue => {
-                        let _ = webview.evaluate_script("window.__rmsToggleQueue?.();");
-                    }
-                    macos_glass::NativeBarAction::NavBack => {
-                        let _ = webview.evaluate_script("window.history.back();");
-                    }
-                    macos_glass::NativeBarAction::NavForward => {
-                        let _ = webview.evaluate_script("window.history.forward();");
-                    }
-                    macos_glass::NativeBarAction::ToggleShield => {
-                        manual_shield_override = true;
-                        let next = !shield_enabled.get();
-                        set_shield_enabled(
-                            &webview,
-                            titlebar_opt,
-                            &adblock.borrow(),
-                            &shield_enabled,
-                            &blocked_count,
-                            &current_url.borrow(),
-                            &mut settings,
-                            &app_cfg_path,
-                            &item_shield,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                            next,
-                        );
-                        if let Some(ref b) = native_np_bar {
-                            b.sync_settings(
-                                shield_enabled.get(),
-                                blocked_count.get(),
-                                settings.redesign_enabled,
-                                settings.spotdl_enabled,
-                                &account_tier,
-                                staged_update.as_ref().map(|u| u.version.as_str()),
-                            );
-                        }
-                    }
-                    macos_glass::NativeBarAction::ToggleLayout => {
-                        settings.redesign_enabled = !settings.redesign_enabled;
-                        settings.save(&app_cfg_path);
-                        if let Some(ref b) = native_np_bar {
-                            b.set_visible(settings.redesign_enabled);
-                            b.sync_settings(
-                                shield_enabled.get(),
-                                blocked_count.get(),
-                                settings.redesign_enabled,
-                                settings.spotdl_enabled,
-                                &account_tier,
-                                staged_update.as_ref().map(|u| u.version.as_str()),
-                            );
-                        }
-                        item_layout.set_text(format_layout_menu_label(settings.redesign_enabled));
-                        sync_webview_state(
-                            &webview,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &settings,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                    }
-                    macos_glass::NativeBarAction::ToggleSpotdl => {
-                        settings.spotdl_enabled = !settings.spotdl_enabled;
-                        spotdl_available = platform::is_spotdl_installed();
-                        settings.save(&app_cfg_path);
-                        if let Some(ref b) = native_np_bar {
-                            b.sync_settings(
-                                shield_enabled.get(),
-                                blocked_count.get(),
-                                settings.redesign_enabled,
-                                settings.spotdl_enabled,
-                                &account_tier,
-                                staged_update.as_ref().map(|u| u.version.as_str()),
-                            );
-                        }
-                        sync_webview_state(
-                            &webview,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &settings,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                    }
-                    macos_glass::NativeBarAction::DownloadCurrent => {
-                        let _ = webview.evaluate_script("window.__rmsTriggerDownload?.();");
-                    }
-                    macos_glass::NativeBarAction::CheckOrApplyUpdate => {
-                        if let Some(ref update) = staged_update {
-                            if updater::apply_staged_update(&update.staged_path, true) {
-                                staged_update = None;
-                                save_state_and_exit(
-                                    &window,
-                                    &mut geometry,
-                                    &geom_path,
-                                    &settings,
-                                    &app_cfg_path,
-                                    None,
-                                );
-                                *control_flow = ControlFlow::Exit;
-                            }
-                        } else {
-                            spawn_update_check(update_proxy.clone(), false);
-                        }
-                    }
-                    macos_glass::NativeBarAction::OpenReportBug => {
-                        let _ = webview.evaluate_script("window.__rmsOpenReportModal?.('bug');");
-                    }
-                    macos_glass::NativeBarAction::OpenFeedback => {
-                        let _ = webview.evaluate_script("window.__rmsOpenReportModal?.('feature');");
-                    }
-                    macos_glass::NativeBarAction::Seek(ratio) => {
-                        let _ = webview.evaluate_script(&format!("window.__rmsSeekRatio?.({ratio:.5});"));
-                    }
-                    macos_glass::NativeBarAction::ToggleMute => {
-                        settings.app_muted = !settings.app_muted;
-                        if let Some(ref b) = native_np_bar {
-                            b.sync_volume(settings.app_volume, settings.app_muted);
-                        }
-                        let _ = webview.evaluate_script(&format!(
-                            "window.__rmsSetDomVolume?.({}, {});",
-                            settings.app_volume, settings.app_muted
-                        ));
-                        apply_and_sync_volume(
-                            &webview,
-                            titlebar_opt,
-                            &mut settings,
-                            &app_cfg_path,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &vol_submenu,
-                            &item_vol_mute,
-                            &mut taskbar_bar,
-                            is_playing,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                    }
-                    macos_glass::NativeBarAction::Volume(v) => {
-                        settings.app_volume = v.min(100);
-                        if settings.app_volume > 0 && settings.app_muted {
-                            settings.app_muted = false;
-                        }
-                        if let Some(ref b) = native_np_bar {
-                            b.sync_volume(settings.app_volume, settings.app_muted);
-                        }
-                        let _ = webview.evaluate_script(&format!(
-                            "window.__rmsSetDomVolume?.({}, {});",
-                            settings.app_volume, settings.app_muted
-                        ));
-                        apply_and_sync_volume(
-                            &webview,
-                            titlebar_opt,
-                            &mut settings,
-                            &app_cfg_path,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &vol_submenu,
-                            &item_vol_mute,
-                            &mut taskbar_bar,
-                            is_playing,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                    }
-                },
                 UserEvent::Taskbar(cmd) => match cmd {
                     TaskbarCommand::Prev => {
                         let _ = webview.evaluate_script(scripts::JS_PREV_TRACK);
@@ -1462,23 +1210,16 @@ fn main() {
                             &account_tier,
                             next,
                         );
-                    } else if *id == layout_id {
-                        settings.redesign_enabled = !settings.redesign_enabled;
-                        settings.save(&app_cfg_path);
-                        item_layout.set_text(format_layout_menu_label(settings.redesign_enabled));
-                        sync_all_views(
-                            &webview,
-                            titlebar_opt,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &settings,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
                     } else if *id == feedback_id {
-                        platform::open_external_url(FEEDBACK_ISSUE_URL);
+                        let url = ipc::build_github_issue_url(
+                            ipc::FeedbackKind::Feature,
+                            std::env::consts::OS,
+                            updater::CURRENT_VERSION,
+                            &account_tier,
+                            shield_enabled.get(),
+                            false,
+                        );
+                        platform::open_external_url(&url);
                     } else if *id == edit_filters_id {
                         platform::open_path_in_default_app(&filters_file);
                     } else if *id == reload_filters_id {
@@ -1867,7 +1608,6 @@ fn sync_webview_state(
         settings.spotdl_enabled,
         spotdl_available,
         account_tier,
-        settings.redesign_enabled,
     ));
 }
 
@@ -1915,14 +1655,6 @@ fn apply_and_sync_volume(
         spotdl_available,
         account_tier,
     );
-}
-
-fn format_layout_menu_label(enabled: bool) -> String {
-    if enabled {
-        "UI Layout: Fusion (Redesigned)".to_string()
-    } else {
-        "UI Layout: Default Spotify".to_string()
-    }
 }
 
 fn format_shield_menu_label(enabled: bool, blocked: u64) -> String {
