@@ -1106,6 +1106,7 @@ fn main() {
                         let next = !shield_enabled.get();
                         set_shield_enabled(
                             &webview,
+                            titlebar_opt,
                             &adblock.borrow(),
                             &shield_enabled,
                             &blocked_count,
