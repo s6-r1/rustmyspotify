@@ -1,7 +1,8 @@
 #![cfg(target_os = "macos")]
 
 use core::ffi::{c_char, c_double, c_ulong, c_void};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::ffi::CString;
 use std::ptr;
 use std::sync::Once;
@@ -53,10 +54,30 @@ pub enum NativeBarAction {
     ToggleShield,
     ToggleLayout,
     ToggleSpotdl,
+    ToggleNativeSettings,
     DownloadCurrent,
     CheckOrApplyUpdate,
     OpenReportBug,
     OpenFeedback,
+    SidebarNav(String),
+    SidebarPlaylist(usize),
+    SidebarUser,
+    SidebarSettings,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SidebarPlaylistItem {
+    pub title: String,
+    pub art_url: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SidebarSync {
+    pub active_nav: String,
+    pub user_name: String,
+    pub user_ava_url: String,
+    pub update_available: bool,
+    pub playlists: Vec<SidebarPlaylistItem>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -292,6 +313,12 @@ extern "C" fn act_layout_sw(_this: *mut c_void, _cmd: *mut c_void, _sender: *mut
 extern "C" fn act_spotdl_sw(_this: *mut c_void, _cmd: *mut c_void, _sender: *mut c_void) {
     with_ctx(|ctx| (ctx.on_action)(NativeBarAction::ToggleSpotdl));
 }
+extern "C" fn act_native_settings_sw(_this: *mut c_void, _cmd: *mut c_void, _sender: *mut c_void) {
+    with_ctx(|ctx| {
+        (ctx.on_close_settings)();
+        (ctx.on_action)(NativeBarAction::ToggleNativeSettings);
+    });
+}
 extern "C" fn act_download(_this: *mut c_void, _cmd: *mut c_void, _sender: *mut c_void) {
     with_ctx(|ctx| {
         (ctx.on_close_settings)();
@@ -315,6 +342,76 @@ extern "C" fn act_feedback(_this: *mut c_void, _cmd: *mut c_void, _sender: *mut 
         (ctx.on_close_settings)();
         (ctx.on_action)(NativeBarAction::OpenFeedback);
     });
+}
+
+const SIDEBAR_NAV_KEYS: [&str; 9] = [
+    "search",
+    "home",
+    "new",
+    "recent",
+    "artists",
+    "albums",
+    "liked",
+    "madeforyou",
+    "playlists",
+];
+
+extern "C" fn act_sidebar_nav(_this: *mut c_void, _cmd: *mut c_void, sender: *mut c_void) {
+    if sender.is_null() {
+        return;
+    }
+    let tag = unsafe {
+        let f: unsafe extern "C" fn(*mut c_void, *mut c_void) -> isize =
+            std::mem::transmute(objc_msgSend as *const ());
+        f(sender, sel(c"tag"))
+    };
+    if let Ok(idx) = usize::try_from(tag)
+        && let Some(&nav) = SIDEBAR_NAV_KEYS.get(idx)
+    {
+        with_ctx(|ctx| (ctx.on_action)(NativeBarAction::SidebarNav(nav.to_string())));
+    }
+}
+
+extern "C" fn act_sidebar_playlist(_this: *mut c_void, _cmd: *mut c_void, sender: *mut c_void) {
+    if sender.is_null() {
+        return;
+    }
+    let tag = unsafe {
+        let f: unsafe extern "C" fn(*mut c_void, *mut c_void) -> isize =
+            std::mem::transmute(objc_msgSend as *const ());
+        f(sender, sel(c"tag"))
+    };
+    if let Ok(idx) = usize::try_from(tag) {
+        with_ctx(|ctx| (ctx.on_action)(NativeBarAction::SidebarPlaylist(idx)));
+    }
+}
+
+extern "C" fn act_sidebar_settings(_this: *mut c_void, _cmd: *mut c_void, _sender: *mut c_void) {
+    with_ctx(|ctx| (ctx.on_action)(NativeBarAction::SidebarSettings));
+}
+
+extern "C" fn act_sidebar_user(_this: *mut c_void, _cmd: *mut c_void, _sender: *mut c_void) {
+    with_ctx(|ctx| (ctx.on_action)(NativeBarAction::SidebarUser));
+}
+
+extern "C" fn flipped_yes(_this: *mut c_void, _cmd: *mut c_void) -> bool {
+    true
+}
+
+extern "C" fn sidebar_drag_mouse_down(this: *mut c_void, _cmd: *mut c_void, event: *mut c_void) {
+    if this.is_null() || event.is_null() {
+        return;
+    }
+    unsafe {
+        let f_get: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void =
+            std::mem::transmute(objc_msgSend as *const ());
+        let win = f_get(this, sel(c"window"));
+        if !win.is_null() {
+            let f_drag: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) =
+                std::mem::transmute(objc_msgSend as *const ());
+            f_drag(win, sel(c"performWindowDragWithEvent:"), event);
+        }
+    }
 }
 
 static REGISTER_CLASSES: Once = Once::new();
@@ -341,10 +438,15 @@ unsafe fn ensure_custom_classes() {
                 (c"onShieldSwitch:", act_shield_sw as *const c_void),
                 (c"onLayoutSwitch:", act_layout_sw as *const c_void),
                 (c"onSpotdlSwitch:", act_spotdl_sw as *const c_void),
+                (c"onNativeSettingsSwitch:", act_native_settings_sw as *const c_void),
                 (c"onDownload:", act_download as *const c_void),
                 (c"onUpdate:", act_update as *const c_void),
                 (c"onReportBug:", act_report_bug as *const c_void),
                 (c"onFeedback:", act_feedback as *const c_void),
+                (c"onSidebarNav:", act_sidebar_nav as *const c_void),
+                (c"onSidebarPlaylist:", act_sidebar_playlist as *const c_void),
+                (c"onSidebarSettings:", act_sidebar_settings as *const c_void),
+                (c"onSidebarUser:", act_sidebar_user as *const c_void),
             ];
             for (name, imp) in methods {
                 class_addMethod(target_cls, sel(name), *imp, c"v@:@".as_ptr());
@@ -379,6 +481,28 @@ unsafe fn ensure_custom_classes() {
                 c"v@:@".as_ptr(),
             );
             objc_registerClassPair(back_cls);
+        }
+
+        let flipped_cls = objc_allocateClassPair(nsview, c"RmsFlippedView".as_ptr(), 0);
+        if !flipped_cls.is_null() {
+            class_addMethod(
+                flipped_cls,
+                sel(c"isFlipped"),
+                flipped_yes as *const c_void,
+                c"B@:".as_ptr(),
+            );
+            objc_registerClassPair(flipped_cls);
+        }
+
+        let drag_cls = objc_allocateClassPair(nsview, c"RmsSidebarDragView".as_ptr(), 0);
+        if !drag_cls.is_null() {
+            class_addMethod(
+                drag_cls,
+                sel(c"mouseDown:"),
+                sidebar_drag_mouse_down as *const c_void,
+                c"v@:@".as_ptr(),
+            );
+            objc_registerClassPair(drag_cls);
         }
     });
 }
@@ -438,6 +562,27 @@ unsafe fn make_glass_view(frame: NSRect, corner_radius: f64) -> (*mut c_void, *m
         }
         f_set_obj(vev, sel(c"addSubview:"), content_view);
         (vev, content_view)
+    }
+}
+
+unsafe fn make_sidebar_glass_view(frame: NSRect) -> *mut c_void {
+    unsafe {
+        let f_alloc: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void =
+            std::mem::transmute(objc_msgSend as *const ());
+        let f_init_rect: unsafe extern "C" fn(*mut c_void, *mut c_void, NSRect) -> *mut c_void =
+            std::mem::transmute(objc_msgSend as *const ());
+        let f_set_isize: unsafe extern "C" fn(*mut c_void, *mut c_void, isize) =
+            std::mem::transmute(objc_msgSend as *const ());
+
+        let vev = f_init_rect(
+            f_alloc(cls(c"NSVisualEffectView"), sel(c"alloc")),
+            sel(c"initWithFrame:"),
+            frame,
+        );
+        f_set_isize(vev, sel(c"setMaterial:"), 13); // NSVisualEffectMaterialHUDWindow
+        f_set_isize(vev, sel(c"setBlendingMode:"), 1); // WithinWindow
+        f_set_isize(vev, sel(c"setState:"), 1); // Active
+        vev
     }
 }
 
@@ -555,6 +700,21 @@ pub struct MacOsNowPlayingBar {
     btn_nav_back: *mut c_void,
     btn_nav_fwd: *mut c_void,
 
+    left_sidebar_container: *mut c_void,
+    left_sidebar_glass: *mut c_void,
+    left_sidebar_content: *mut c_void,
+    sidebar_drag_view: *mut c_void,
+    sidebar_scroll: *mut c_void,
+    sidebar_doc: *mut c_void,
+    sidebar_footer: *mut c_void,
+    sidebar_nav_bgs: Vec<*mut c_void>,
+    sidebar_nav_lbls: Vec<*mut c_void>,
+    sidebar_pl_rows: Vec<(*mut c_void, *mut c_void, *mut c_void)>,
+    sidebar_user_lbl: *mut c_void,
+    sidebar_user_ava_view: *mut c_void,
+    sidebar_update_dot: *mut c_void,
+    right_sidebar_glass: *mut c_void,
+
     vol_glass: *mut c_void,
     lbl_vol_pct: *mut c_void,
     vol_slider: *mut c_void,
@@ -577,13 +737,17 @@ pub struct MacOsNowPlayingBar {
 
     win_w: Cell<f64>,
     win_h: Cell<f64>,
+    right_sidebar_w: Cell<f64>,
     seek_hovered: Cell<bool>,
     vol_open: Cell<bool>,
     settings_open: Cell<bool>,
     lyrics_avail: Cell<bool>,
     queue_avail: Cell<bool>,
     visible: Cell<bool>,
-    current_art_url: std::cell::RefCell<String>,
+    current_art_url: RefCell<String>,
+    sidebar_user_ava_url: RefCell<String>,
+    sidebar_pl_urls: RefCell<Vec<String>>,
+    sidebar_art_cache: RefCell<HashMap<String, Vec<u8>>>,
     last_playing: Cell<bool>,
     last_repeat_mode: Cell<u8>,
 }
@@ -629,6 +793,10 @@ impl MacOsNowPlayingBar {
                 isize,
                 *mut c_void,
             ) = std::mem::transmute(objc_msgSend as *const ());
+
+            // Allow native Liquid Glass sidebar to refract desktop/windows behind the window
+            f_set_bool(ns_window, sel(c"setOpaque:"), false);
+            f_set_obj(ns_window, sel(c"setBackgroundColor:"), system_color(c"clearColor"));
 
             let parent_content_view = f_get_obj(ns_window, sel(c"contentView"));
             if parent_content_view.is_null() {
@@ -907,6 +1075,336 @@ impl MacOsNowPlayingBar {
                 f_set_obj(vol_content, sel(c"addSubview:"), sub);
             }
 
+            let f_set_isize_sb: unsafe extern "C" fn(*mut c_void, *mut c_void, isize) =
+                std::mem::transmute(objc_msgSend as *const ());
+
+            // Docked full-height macOS Liquid Glass sidebar (NSGlassEffectView flush at 0,0, corner_radius 0).
+            let (left_sidebar_glass, left_sidebar_glass_content) = make_glass_view(
+                NSRect::new(0.0, 0.0, 220.0, init_win_h),
+                0.0,
+            );
+            let left_sidebar_container = left_sidebar_glass;
+            let left_sidebar_content = f_init_rect(
+                f_alloc(cls(c"NSView"), sel(c"alloc")),
+                sel(c"initWithFrame:"),
+                NSRect::new(0.0, 0.0, 220.0, init_win_h),
+            );
+            f_set_obj(
+                left_sidebar_glass_content,
+                sel(c"addSubview:"),
+                left_sidebar_content,
+            );
+            let sidebar_sep = f_init_rect(
+                f_alloc(cls(c"NSView"), sel(c"alloc")),
+                sel(c"initWithFrame:"),
+                NSRect::new(219.0, 0.0, 1.0, init_win_h),
+            );
+            f_set_bool(sidebar_sep, sel(c"setWantsLayer:"), true);
+            let sep_layer = f_get_obj(sidebar_sep, sel(c"layer"));
+            if !sep_layer.is_null() {
+                let sep_col = srgb_color(1.0, 1.0, 1.0, 0.08);
+                f_set_obj(
+                    sep_layer,
+                    sel(c"setBackgroundColor:"),
+                    f_get_obj(sep_col, sel(c"CGColor")),
+                );
+            }
+            // NSViewMinXMargin (1) | NSViewHeightSizable (16) = 17
+            f_set_ulong(sidebar_sep, sel(c"setAutoresizingMask:"), 17);
+            f_set_obj(left_sidebar_glass_content, sel(c"addSubview:"), sidebar_sep);
+            let sidebar_drag_view = f_init_rect(
+                f_alloc(cls(c"RmsSidebarDragView"), sel(c"alloc")),
+                sel(c"initWithFrame:"),
+                NSRect::new(0.0, (init_win_h - 52.0).max(0.0), 220.0, 52.0),
+            );
+
+            let sidebar_footer = f_init_rect(
+                f_alloc(cls(c"NSView"), sel(c"alloc")),
+                sel(c"initWithFrame:"),
+                NSRect::new(0.0, 0.0, 220.0, 48.0),
+            );
+
+            let sidebar_user_ava_view = f_init_rect(
+                f_alloc(cls(c"NSImageView"), sel(c"alloc")),
+                sel(c"initWithFrame:"),
+                NSRect::new(14.0, 12.0, 24.0, 24.0),
+            );
+            f_set_bool(sidebar_user_ava_view, sel(c"setWantsLayer:"), true);
+            let ava_layer = f_get_obj(sidebar_user_ava_view, sel(c"layer"));
+            if !ava_layer.is_null() {
+                f_set_f64(ava_layer, sel(c"setCornerRadius:"), 12.0);
+                f_set_bool(ava_layer, sel(c"setMasksToBounds:"), true);
+            }
+            f_set_ulong(sidebar_user_ava_view, sel(c"setImageScaling:"), 3);
+            f_set_obj(
+                sidebar_user_ava_view,
+                sel(c"setImage:"),
+                sf_symbol("person.crop.circle.fill", 18.0, 0.2),
+            );
+            f_set_obj(
+                sidebar_user_ava_view,
+                sel(c"setContentTintColor:"),
+                system_color(c"secondaryLabelColor"),
+            );
+
+            let sidebar_user_lbl = make_label(
+                "Account",
+                12.5,
+                0.2,
+                srgb_color(1.0, 1.0, 1.0, 1.0),
+                false,
+                false,
+            );
+            f_set_frame(sidebar_user_lbl, sel(c"setFrame:"), NSRect::new(46.0, 15.0, 130.0, 18.0));
+
+            let btn_sidebar_user = f_btn_title(
+                cls(c"NSButton"),
+                sel(c"buttonWithTitle:target:action:"),
+                nsstring(""),
+                target,
+                sel(c"onSidebarUser:"),
+            );
+            f_set_bool(btn_sidebar_user, sel(c"setBordered:"), false);
+            f_set_bool(btn_sidebar_user, sel(c"setTransparent:"), true);
+            f_set_frame(btn_sidebar_user, sel(c"setFrame:"), NSRect::new(10.0, 8.0, 170.0, 32.0));
+
+            let btn_sidebar_settings = make_icon_button(
+                "gearshape.fill",
+                14.0,
+                0.2,
+                target,
+                c"onSidebarSettings:",
+                "Settings",
+            );
+            f_set_frame(
+                btn_sidebar_settings,
+                sel(c"setFrame:"),
+                NSRect::new(182.0, 10.0, 28.0, 28.0),
+            );
+
+            let sidebar_update_dot = f_init_rect(
+                f_alloc(cls(c"NSView"), sel(c"alloc")),
+                sel(c"initWithFrame:"),
+                NSRect::new(203.0, 30.0, 6.0, 6.0),
+            );
+            f_set_bool(sidebar_update_dot, sel(c"setWantsLayer:"), true);
+            let dot_layer = f_get_obj(sidebar_update_dot, sel(c"layer"));
+            if !dot_layer.is_null() {
+                f_set_f64(dot_layer, sel(c"setCornerRadius:"), 3.0);
+                f_set_obj(
+                    dot_layer,
+                    sel(c"setBackgroundColor:"),
+                    f_get_obj(green, sel(c"CGColor")),
+                );
+            }
+            f_set_bool(sidebar_update_dot, sel(c"setHidden:"), true);
+
+            for sub in [
+                sidebar_user_ava_view,
+                sidebar_user_lbl,
+                btn_sidebar_user,
+                btn_sidebar_settings,
+                sidebar_update_dot,
+            ] {
+                f_set_obj(sidebar_footer, sel(c"addSubview:"), sub);
+            }
+
+            let scroll_h = (init_win_h - 52.0 - 48.0).max(40.0);
+            let sidebar_scroll = f_init_rect(
+                f_alloc(cls(c"NSScrollView"), sel(c"alloc")),
+                sel(c"initWithFrame:"),
+                NSRect::new(0.0, 48.0, 220.0, scroll_h),
+            );
+            f_set_bool(sidebar_scroll, sel(c"setDrawsBackground:"), false);
+            f_set_bool(sidebar_scroll, sel(c"setHasVerticalScroller:"), true);
+            f_set_bool(sidebar_scroll, sel(c"setAutohidesScrollers:"), true);
+            f_set_isize_sb(sidebar_scroll, sel(c"setBorderType:"), 0); // NSNoBorder
+
+            let sidebar_doc = f_init_rect(
+                f_alloc(cls(c"RmsFlippedView"), sel(c"alloc")),
+                sel(c"initWithFrame:"),
+                NSRect::new(0.0, 0.0, 220.0, 600.0),
+            );
+
+            let mut sidebar_nav_bgs = Vec::with_capacity(9);
+            let mut sidebar_nav_lbls = Vec::with_capacity(9);
+            let nav_specs: [(usize, &str, &str); 9] = [
+                (0, "magnifyingglass", "Search"),
+                (1, "house.fill", "Home"),
+                (2, "sparkles", "New"),
+                (3, "clock.arrow.circlepath", "Recently Played"),
+                (4, "music.mic", "Artists"),
+                (5, "square.stack", "Albums"),
+                (6, "heart.fill", "Liked Songs"),
+                (7, "person.2.fill", "Made for You"),
+                (8, "music.note.list", "All Playlists"),
+            ];
+
+            let mut doc_y = 6.0;
+            for (idx, sym, title) in nav_specs {
+                if idx == 3 {
+                    doc_y += 10.0;
+                    let cap = make_label(
+                        "Library",
+                        11.0,
+                        0.3,
+                        srgb_color(1.0, 1.0, 1.0, 0.72),
+                        false,
+                        false,
+                    );
+                    f_set_frame(cap, sel(c"setFrame:"), NSRect::new(18.0, doc_y, 184.0, 15.0));
+                    f_set_obj(sidebar_doc, sel(c"addSubview:"), cap);
+                    doc_y += 20.0;
+                } else if idx == 8 {
+                    doc_y += 10.0;
+                    let cap = make_label(
+                        "Playlists",
+                        11.0,
+                        0.3,
+                        srgb_color(1.0, 1.0, 1.0, 0.72),
+                        false,
+                        false,
+                    );
+                    f_set_frame(cap, sel(c"setFrame:"), NSRect::new(18.0, doc_y, 184.0, 15.0));
+                    f_set_obj(sidebar_doc, sel(c"addSubview:"), cap);
+                    doc_y += 20.0;
+                }
+
+                let bg = f_init_rect(
+                    f_alloc(cls(c"NSView"), sel(c"alloc")),
+                    sel(c"initWithFrame:"),
+                    NSRect::new(10.0, doc_y, 200.0, 30.0),
+                );
+                f_set_bool(bg, sel(c"setWantsLayer:"), true);
+                let bg_layer = f_get_obj(bg, sel(c"layer"));
+                if !bg_layer.is_null() {
+                    f_set_f64(bg_layer, sel(c"setCornerRadius:"), 8.0);
+                }
+
+                let ico = f_init_rect(
+                    f_alloc(cls(c"NSImageView"), sel(c"alloc")),
+                    sel(c"initWithFrame:"),
+                    NSRect::new(10.0, 7.0, 16.0, 16.0),
+                );
+                f_set_obj(ico, sel(c"setImage:"), sf_symbol(sym, 13.0, 0.2));
+                f_set_obj(ico, sel(c"setContentTintColor:"), green);
+
+                let lbl = make_label(
+                    title,
+                    13.0,
+                    0.2,
+                    srgb_color(1.0, 1.0, 1.0, 1.0),
+                    false,
+                    false,
+                );
+                f_set_frame(lbl, sel(c"setFrame:"), NSRect::new(34.0, 6.0, 158.0, 18.0));
+
+                let btn = f_btn_title(
+                    cls(c"NSButton"),
+                    sel(c"buttonWithTitle:target:action:"),
+                    nsstring(""),
+                    target,
+                    sel(c"onSidebarNav:"),
+                );
+                f_set_bool(btn, sel(c"setBordered:"), false);
+                f_set_bool(btn, sel(c"setTransparent:"), true);
+                f_set_isize_sb(btn, sel(c"setTag:"), idx as isize);
+                f_set_frame(btn, sel(c"setFrame:"), NSRect::new(0.0, 0.0, 200.0, 30.0));
+
+                for sub in [ico, lbl, btn] {
+                    f_set_obj(bg, sel(c"addSubview:"), sub);
+                }
+                f_set_obj(sidebar_doc, sel(c"addSubview:"), bg);
+                sidebar_nav_bgs.push(bg);
+                sidebar_nav_lbls.push(lbl);
+                doc_y += 32.0;
+            }
+
+            let mut sidebar_pl_rows = Vec::with_capacity(16);
+            for i in 0..16usize {
+                let row = f_init_rect(
+                    f_alloc(cls(c"NSView"), sel(c"alloc")),
+                    sel(c"initWithFrame:"),
+                    NSRect::new(10.0, doc_y, 200.0, 32.0),
+                );
+                f_set_bool(row, sel(c"setHidden:"), true);
+
+                let art_iv = f_init_rect(
+                    f_alloc(cls(c"NSImageView"), sel(c"alloc")),
+                    sel(c"initWithFrame:"),
+                    NSRect::new(8.0, 4.0, 24.0, 24.0),
+                );
+                f_set_bool(art_iv, sel(c"setWantsLayer:"), true);
+                let pl_art_layer = f_get_obj(art_iv, sel(c"layer"));
+                if !pl_art_layer.is_null() {
+                    f_set_f64(pl_art_layer, sel(c"setCornerRadius:"), 5.0);
+                    f_set_bool(pl_art_layer, sel(c"setMasksToBounds:"), true);
+                }
+                f_set_ulong(art_iv, sel(c"setImageScaling:"), 3);
+                f_set_obj(art_iv, sel(c"setImage:"), sf_symbol("music.note", 11.0, 0.2));
+                f_set_obj(
+                    art_iv,
+                    sel(c"setContentTintColor:"),
+                    system_color(c"tertiaryLabelColor"),
+                );
+
+                let lbl = make_label(
+                    "",
+                    12.5,
+                    0.0,
+                    srgb_color(1.0, 1.0, 1.0, 1.0),
+                    false,
+                    false,
+                );
+                f_set_frame(lbl, sel(c"setFrame:"), NSRect::new(38.0, 7.0, 154.0, 18.0));
+
+                let btn = f_btn_title(
+                    cls(c"NSButton"),
+                    sel(c"buttonWithTitle:target:action:"),
+                    nsstring(""),
+                    target,
+                    sel(c"onSidebarPlaylist:"),
+                );
+                f_set_bool(btn, sel(c"setBordered:"), false);
+                f_set_bool(btn, sel(c"setTransparent:"), true);
+                f_set_isize_sb(btn, sel(c"setTag:"), i as isize);
+                f_set_frame(btn, sel(c"setFrame:"), NSRect::new(0.0, 0.0, 200.0, 32.0));
+
+                for sub in [art_iv, lbl, btn] {
+                    f_set_obj(row, sel(c"addSubview:"), sub);
+                }
+                f_set_obj(sidebar_doc, sel(c"addSubview:"), row);
+                sidebar_pl_rows.push((row, art_iv, lbl));
+                doc_y += 32.0;
+            }
+
+            f_set_frame(
+                sidebar_doc,
+                sel(c"setFrame:"),
+                NSRect::new(0.0, 0.0, 220.0, doc_y + 12.0),
+            );
+            f_set_obj(sidebar_scroll, sel(c"setDocumentView:"), sidebar_doc);
+            for sub in [sidebar_drag_view, sidebar_scroll, sidebar_footer] {
+                f_set_obj(left_sidebar_content, sel(c"addSubview:"), sub);
+            }
+
+            let right_sidebar_glass = make_sidebar_glass_view(NSRect::new(init_win_w, 0.0, 0.0, init_win_h));
+            f_set_bool(right_sidebar_glass, sel(c"setHidden:"), true);
+
+            let subviews = f_get_obj(parent_content_view, sel(c"subviews"));
+            let first_subview = if !subviews.is_null() {
+                f_get_obj(subviews, sel(c"firstObject"))
+            } else {
+                ptr::null_mut()
+            };
+            f_add_above(
+                parent_content_view,
+                sel(c"addSubview:positioned:relativeTo:"),
+                right_sidebar_glass,
+                -1, // NSWindowBelow
+                first_subview,
+            );
+
             // Build Centered Native AppKit Liquid Glass Settings Panel + Click-Outside Scrim Backdrop
             let settings_backdrop = f_init_rect(
                 f_alloc(cls(c"RmsSettingsBackdropView"), sel(c"alloc")),
@@ -916,7 +1414,7 @@ impl MacOsNowPlayingBar {
             f_set_bool(settings_backdrop, sel(c"setWantsLayer:"), true);
             let back_layer = f_get_obj(settings_backdrop, sel(c"layer"));
             if !back_layer.is_null() {
-                let scrim = srgb_color(0.0, 0.0, 0.0, 0.28);
+                let scrim = srgb_color(0.0, 0.0, 0.0, 0.25);
                 f_set_obj(
                     back_layer,
                     sel(c"setBackgroundColor:"),
@@ -925,61 +1423,37 @@ impl MacOsNowPlayingBar {
             }
             f_set_bool(settings_backdrop, sel(c"setHidden:"), true);
 
-            let set_w = 460.0;
-            let set_h = 412.0;
-            let settings_glass = f_init_rect(
-                f_alloc(cls(c"NSView"), sel(c"alloc")),
-                sel(c"initWithFrame:"),
-                NSRect::new(400.0, 200.0, set_w, set_h),
-            );
-            f_set_bool(settings_glass, sel(c"setWantsLayer:"), true);
-            let set_layer = f_get_obj(settings_glass, sel(c"layer"));
-            if !set_layer.is_null() {
-                f_set_f64(set_layer, sel(c"setCornerRadius:"), 16.0);
-                f_set_bool(set_layer, sel(c"setMasksToBounds:"), true);
-                let sheet_bg = srgb_color(0.133, 0.137, 0.149, 0.98); // #222326 macOS System Settings sheet
-                let sheet_border = srgb_color(1.0, 1.0, 1.0, 0.12);
-                f_set_obj(set_layer, sel(c"setBackgroundColor:"), f_get_obj(sheet_bg, sel(c"CGColor")));
-                f_set_f64(set_layer, sel(c"setBorderWidth:"), 1.0);
-                f_set_obj(set_layer, sel(c"setBorderColor:"), f_get_obj(sheet_border, sel(c"CGColor")));
-            }
+            let set_w = 480.0;
+            let set_h = 460.0;
+            let (settings_glass, set_content) =
+                make_glass_view(NSRect::new(400.0, 200.0, set_w, set_h), 16.0);
             f_set_bool(settings_glass, sel(c"setHidden:"), true);
-            let set_content = settings_glass;
 
-            // Grouped inset card (#2b2c30) with generous 24px System Settings padding
-            let group_box = f_init_rect(
-                f_alloc(cls(c"NSView"), sel(c"alloc")),
-                sel(c"initWithFrame:"),
-                NSRect::new(24.0, 62.0, set_w - 48.0, 298.0),
-            );
-            f_set_bool(group_box, sel(c"setWantsLayer:"), true);
-            let grp_layer = f_get_obj(group_box, sel(c"layer"));
-            if !grp_layer.is_null() {
-                f_set_f64(grp_layer, sel(c"setCornerRadius:"), 10.0);
-                f_set_bool(grp_layer, sel(c"setMasksToBounds:"), true);
-                let grp_bg = srgb_color(0.169, 0.173, 0.188, 1.0); // #2b2c30
-                let grp_border = srgb_color(1.0, 1.0, 1.0, 0.08);
-                f_set_obj(grp_layer, sel(c"setBackgroundColor:"), f_get_obj(grp_bg, sel(c"CGColor")));
-                f_set_f64(grp_layer, sel(c"setBorderWidth:"), 1.0);
-                f_set_obj(grp_layer, sel(c"setBorderColor:"), f_get_obj(grp_border, sel(c"CGColor")));
-            }
+            let f_set_isize: unsafe extern "C" fn(*mut c_void, *mut c_void, isize) =
+                std::mem::transmute(objc_msgSend as *const ());
+
+            let make_group_box = |rect: NSRect| -> *mut c_void {
+                let bx = f_init_rect(
+                    f_alloc(cls(c"NSBox"), sel(c"alloc")),
+                    sel(c"initWithFrame:"),
+                    rect,
+                );
+                f_set_isize(bx, sel(c"setBoxType:"), 0); // NSBoxPrimary
+                f_set_isize(bx, sel(c"setTitlePosition:"), 0); // NSNoTitle
+                bx
+            };
 
             let make_hairline = |y: f64| -> *mut c_void {
                 let sep = f_init_rect(
-                    f_alloc(cls(c"NSView"), sel(c"alloc")),
+                    f_alloc(cls(c"NSBox"), sel(c"alloc")),
                     sel(c"initWithFrame:"),
-                    NSRect::new(24.0, y, set_w - 48.0, 1.0),
+                    NSRect::new(34.0, y, set_w - 68.0, 1.0),
                 );
-                f_set_bool(sep, sel(c"setWantsLayer:"), true);
-                let l = f_get_obj(sep, sel(c"layer"));
-                if !l.is_null() {
-                    let c = srgb_color(1.0, 1.0, 1.0, 0.07);
-                    f_set_obj(l, sel(c"setBackgroundColor:"), f_get_obj(c, sel(c"CGColor")));
-                }
+                f_set_isize(sep, sel(c"setBoxType:"), 2); // NSBoxSeparator
                 sep
             };
 
-            let make_pill_btn = |title: &str, action_sel: &core::ffi::CStr, rect: NSRect| -> *mut c_void {
+            let make_native_btn = |title: &str, action_sel: &core::ffi::CStr, rect: NSRect| -> *mut c_void {
                 let b = f_btn_title(
                     cls(c"NSButton"),
                     sel(c"buttonWithTitle:target:action:"),
@@ -987,14 +1461,7 @@ impl MacOsNowPlayingBar {
                     target,
                     sel(action_sel),
                 );
-                f_set_bool(b, sel(c"setBordered:"), false);
-                f_set_bool(b, sel(c"setWantsLayer:"), true);
-                let l = f_get_obj(b, sel(c"layer"));
-                if !l.is_null() {
-                    f_set_f64(l, sel(c"setCornerRadius:"), 9.0);
-                    let bg = srgb_color(1.0, 1.0, 1.0, 0.11);
-                    f_set_obj(l, sel(c"setBackgroundColor:"), f_get_obj(bg, sel(c"CGColor")));
-                }
+                f_set_ulong(b, sel(c"setBezelStyle:"), 1); // NSBezelStyleRounded (standard push button)
                 f_set_frame(b, sel(c"setFrame:"), rect);
                 b
             };
@@ -1007,25 +1474,27 @@ impl MacOsNowPlayingBar {
                 );
                 f_set_obj(sw, sel(c"setTarget:"), target);
                 f_set_obj(sw, sel(c"setAction:"), sel(action_sel));
-                let f_set_isize: unsafe extern "C" fn(*mut c_void, *mut c_void, isize) =
-                    std::mem::transmute(objc_msgSend as *const ());
                 f_set_isize(sw, sel(c"setState:"), if on { 1 } else { 0 });
                 sw
             };
 
-            // Header (System Settings sheet style)
-            let lbl_set_head = make_label("Settings", 15.0, 0.4, system_color(c"labelColor"), false, false);
-            f_set_frame(lbl_set_head, sel(c"setFrame:"), NSRect::new(24.0, 374.0, 140.0, 22.0));
+            // Header (macOS System Settings sheet style)
+            let lbl_set_head = make_label("Settings", 16.0, 0.4, system_color(c"labelColor"), false, false);
+            f_set_frame(lbl_set_head, sel(c"setFrame:"), NSRect::new(24.0, 422.0, 160.0, 22.0));
 
-            let lbl_set_tier = make_label("Spotify", 12.0, 0.3, system_color(c"secondaryLabelColor"), false, true);
-            f_set_frame(lbl_set_tier, sel(c"setFrame:"), NSRect::new(276.0, 376.0, 160.0, 16.0));
+            let lbl_set_tier = make_label("Spotify", 12.0, 0.2, system_color(c"secondaryLabelColor"), false, true);
+            f_set_frame(lbl_set_tier, sel(c"setFrame:"), NSRect::new(280.0, 424.0, 176.0, 16.0));
 
-            // Audio Volume row inside grouped box
-            let lbl_set_vol = make_label("App Volume", 13.0, 0.3, system_color(c"labelColor"), false, false);
-            f_set_frame(lbl_set_vol, sel(c"setFrame:"), NSRect::new(40.0, 330.0, 160.0, 18.0));
+            // Section 1: Audio
+            let lbl_sec_audio = make_label("Audio", 11.5, 0.3, system_color(c"secondaryLabelColor"), false, false);
+            f_set_frame(lbl_sec_audio, sel(c"setFrame:"), NSRect::new(28.0, 394.0, 200.0, 15.0));
+            let box_audio = make_group_box(NSRect::new(20.0, 326.0, 440.0, 64.0));
 
-            let lbl_set_vol_pct = make_label("100%", 13.0, 0.4, green, true, true);
-            f_set_frame(lbl_set_vol_pct, sel(c"setFrame:"), NSRect::new(310.0, 330.0, 110.0, 18.0));
+            let lbl_set_vol = make_label("App Volume", 13.0, 0.2, system_color(c"labelColor"), false, false);
+            f_set_frame(lbl_set_vol, sel(c"setFrame:"), NSRect::new(36.0, 362.0, 160.0, 18.0));
+
+            let lbl_set_vol_pct = make_label("100%", 13.0, 0.3, green, true, true);
+            f_set_frame(lbl_set_vol_pct, sel(c"setFrame:"), NSRect::new(330.0, 362.0, 114.0, 18.0));
 
             let set_vol_slider = f_slider(
                 cls(c"NSSlider"),
@@ -1039,99 +1508,92 @@ impl MacOsNowPlayingBar {
             f_set_bool(set_vol_slider, sel(c"setContinuous:"), true);
             f_set_ulong(set_vol_slider, sel(c"setControlSize:"), 0);
             f_set_obj(set_vol_slider, sel(c"setTrackFillColor:"), green);
-            f_set_frame(set_vol_slider, sel(c"setFrame:"), NSRect::new(40.0, 298.0, 298.0, 24.0));
+            f_set_frame(set_vol_slider, sel(c"setFrame:"), NSRect::new(36.0, 334.0, 320.0, 22.0));
 
-            let set_btn_mute = make_pill_btn(
+            let set_btn_mute = make_native_btn(
                 if init_muted { "Unmute" } else { "Mute" },
                 c"onMute:",
-                NSRect::new(348.0, 298.0, 72.0, 24.0),
+                NSRect::new(364.0, 332.0, 82.0, 26.0),
             );
 
-            let sep_mid1 = make_hairline(286.0);
+            // Section 2: Interface & Playback
+            let lbl_sec_iface = make_label("Interface & Playback", 11.5, 0.3, system_color(c"secondaryLabelColor"), false, false);
+            f_set_frame(lbl_sec_iface, sel(c"setFrame:"), NSRect::new(28.0, 304.0, 240.0, 15.0));
+            let box_iface = make_group_box(NSRect::new(20.0, 200.0, 440.0, 100.0));
 
-            // Toggles section inside grouped box
-            let lbl_sh_t = make_label("Ad Shield", 13.0, 0.3, system_color(c"labelColor"), false, false);
-            f_set_frame(lbl_sh_t, sel(c"setFrame:"), NSRect::new(40.0, 256.0, 240.0, 17.0));
-            let lbl_set_shield_sub = make_label("Blocks audio & banner ads", 11.5, 0.0, system_color(c"secondaryLabelColor"), false, false);
-            f_set_frame(lbl_set_shield_sub, sel(c"setFrame:"), NSRect::new(40.0, 240.0, 270.0, 15.0));
-            let sw_shield = make_switch(c"onShieldSwitch:", 378.0, 244.0, true);
+            let lbl_sh_t = make_label("Ad Shield", 13.0, 0.2, system_color(c"labelColor"), false, false);
+            f_set_frame(lbl_sh_t, sel(c"setFrame:"), NSRect::new(36.0, 274.0, 240.0, 17.0));
+            let lbl_set_shield_sub = make_label("Blocks audio & banner ads", 11.0, 0.0, system_color(c"secondaryLabelColor"), false, false);
+            f_set_frame(lbl_set_shield_sub, sel(c"setFrame:"), NSRect::new(36.0, 258.0, 320.0, 15.0));
+            let sw_shield = make_switch(c"onShieldSwitch:", 404.0, 262.0, true);
 
-            let sep_r2 = make_hairline(229.0);
+            let sep_r2 = make_hairline(250.0);
 
-            let lbl_ly_t = make_label("Apple Music Layout", 13.0, 0.3, system_color(c"labelColor"), false, false);
-            f_set_frame(lbl_ly_t, sel(c"setFrame:"), NSRect::new(40.0, 200.0, 240.0, 17.0));
-            let lbl_ly_s = make_label("Turn off for Classic Spotify UI", 11.5, 0.0, system_color(c"secondaryLabelColor"), false, false);
-            f_set_frame(lbl_ly_s, sel(c"setFrame:"), NSRect::new(40.0, 184.0, 270.0, 15.0));
-            let sw_layout = make_switch(c"onLayoutSwitch:", 378.0, 188.0, true);
+            let lbl_ly_t = make_label("Native Menu", 13.0, 0.2, system_color(c"labelColor"), false, false);
+            f_set_frame(lbl_ly_t, sel(c"setFrame:"), NSRect::new(36.0, 224.0, 240.0, 17.0));
+            let lbl_ly_s = make_label("Use Fusion sidebar & Liquid Glass bar", 11.0, 0.0, system_color(c"secondaryLabelColor"), false, false);
+            f_set_frame(lbl_ly_s, sel(c"setFrame:"), NSRect::new(36.0, 208.0, 320.0, 15.0));
+            let sw_layout = make_switch(c"onLayoutSwitch:", 404.0, 212.0, true);
 
-            let sep_r3 = make_hairline(173.0);
+            // Section 3: Downloads
+            let lbl_sec_dl = make_label("Downloads", 11.5, 0.3, system_color(c"secondaryLabelColor"), false, false);
+            f_set_frame(lbl_sec_dl, sel(c"setFrame:"), NSRect::new(28.0, 178.0, 200.0, 15.0));
+            let box_dl = make_group_box(NSRect::new(20.0, 122.0, 440.0, 52.0));
 
-            let lbl_dl_t = make_label("spotdl Downloads", 13.0, 0.3, system_color(c"labelColor"), false, false);
-            f_set_frame(lbl_dl_t, sel(c"setFrame:"), NSRect::new(40.0, 144.0, 240.0, 17.0));
-            let lbl_dl_s = make_label("Download songs, albums & playlists", 11.5, 0.0, system_color(c"secondaryLabelColor"), false, false);
-            f_set_frame(lbl_dl_s, sel(c"setFrame:"), NSRect::new(40.0, 128.0, 270.0, 15.0));
-            let sw_spotdl = make_switch(c"onSpotdlSwitch:", 378.0, 132.0, true);
+            let lbl_dl_t = make_label("spotdl Downloads", 13.0, 0.2, system_color(c"labelColor"), false, false);
+            f_set_frame(lbl_dl_t, sel(c"setFrame:"), NSRect::new(36.0, 148.0, 240.0, 17.0));
+            let lbl_dl_s = make_label("Download songs, albums & playlists", 11.0, 0.0, system_color(c"secondaryLabelColor"), false, false);
+            f_set_frame(lbl_dl_s, sel(c"setFrame:"), NSRect::new(36.0, 132.0, 320.0, 15.0));
+            let sw_spotdl = make_switch(c"onSpotdlSwitch:", 404.0, 136.0, true);
 
-            let sep_mid2 = make_hairline(118.0);
-
-            // Action buttons inside bottom of grouped box
-            let btn_set_dl = make_pill_btn(
+            // Action buttons
+            let btn_set_dl = make_native_btn(
                 "Download Current",
                 c"onDownload:",
-                NSRect::new(40.0, 86.0, 186.0, 26.0),
+                NSRect::new(20.0, 86.0, 214.0, 26.0),
             );
-            let btn_set_update = make_pill_btn(
+            let btn_set_update = make_native_btn(
                 "Check for Updates",
                 c"onUpdate:",
-                NSRect::new(234.0, 86.0, 186.0, 26.0),
+                NSRect::new(246.0, 86.0, 214.0, 26.0),
             );
-            let btn_set_bug = make_pill_btn(
+            let btn_set_bug = make_native_btn(
                 "Report a Bug",
                 c"onReportBug:",
-                NSRect::new(40.0, 56.0, 186.0, 26.0),
+                NSRect::new(20.0, 56.0, 214.0, 26.0),
             );
-            let btn_set_fb = make_pill_btn(
+            let btn_set_fb = make_native_btn(
                 "Send Feedback",
                 c"onFeedback:",
-                NSRect::new(234.0, 56.0, 186.0, 26.0),
+                NSRect::new(246.0, 56.0, 214.0, 26.0),
             );
 
-            // Prominent Green "Done" button at bottom-right (matching System Settings blue Done button)
-            let btn_done = f_btn_title(
-                cls(c"NSButton"),
-                sel(c"buttonWithTitle:target:action:"),
-                nsstring("Done"),
-                target,
-                sel(c"onCloseSettings:"),
-            );
-            f_set_bool(btn_done, sel(c"setBordered:"), false);
-            f_set_bool(btn_done, sel(c"setWantsLayer:"), true);
-            let done_layer = f_get_obj(btn_done, sel(c"layer"));
-            if !done_layer.is_null() {
-                f_set_f64(done_layer, sel(c"setCornerRadius:"), 8.0);
-                f_set_obj(done_layer, sel(c"setBackgroundColor:"), f_get_obj(green, sel(c"CGColor")));
-            }
-            f_set_frame(btn_done, sel(c"setFrame:"), NSRect::new(364.0, 18.0, 72.0, 28.0));
+            // Prominent native default "Done" button at bottom-right
+            let btn_done = make_native_btn("Done", c"onCloseSettings:", NSRect::new(382.0, 16.0, 78.0, 28.0));
+            f_set_obj(btn_done, sel(c"setKeyEquivalent:"), nsstring("\r"));
 
             let lbl_ver = make_label(
-                "RustMySpotify • v0.2.7",
+                &format!("RustMySpotify • v{}", crate::updater::CURRENT_VERSION),
                 11.0,
                 0.0,
                 system_color(c"tertiaryLabelColor"),
                 false,
                 false,
             );
-            f_set_frame(lbl_ver, sel(c"setFrame:"), NSRect::new(24.0, 24.0, 200.0, 16.0));
+            f_set_frame(lbl_ver, sel(c"setFrame:"), NSRect::new(24.0, 22.0, 220.0, 16.0));
 
             for sub in [
-                group_box,
+                box_audio,
+                box_iface,
+                box_dl,
                 lbl_set_head,
                 lbl_set_tier,
+                lbl_sec_audio,
                 lbl_set_vol,
                 lbl_set_vol_pct,
                 set_vol_slider,
                 set_btn_mute,
-                sep_mid1,
+                lbl_sec_iface,
                 lbl_sh_t,
                 lbl_set_shield_sub,
                 sw_shield,
@@ -1139,11 +1601,10 @@ impl MacOsNowPlayingBar {
                 lbl_ly_t,
                 lbl_ly_s,
                 sw_layout,
-                sep_r3,
+                lbl_sec_dl,
                 lbl_dl_t,
                 lbl_dl_s,
                 sw_spotdl,
-                sep_mid2,
                 btn_set_dl,
                 btn_set_update,
                 btn_set_bug,
@@ -1155,7 +1616,15 @@ impl MacOsNowPlayingBar {
             }
 
             // NSWindowAbove = 1
-            for top_view in [pill_glass, nav_glass, vol_glass, settings_backdrop, settings_glass] {
+            for top_view in [
+                left_sidebar_container,
+                pill_glass,
+                nav_glass,
+                vol_glass,
+                settings_backdrop,
+                settings_glass,
+            ] {
+                f_set_bool(top_view, sel(c"setHidden:"), true);
                 f_add_above(
                     parent_content_view,
                     sel(c"addSubview:positioned:relativeTo:"),
@@ -1195,6 +1664,20 @@ impl MacOsNowPlayingBar {
                 nav_glass,
                 btn_nav_back,
                 btn_nav_fwd,
+                left_sidebar_container,
+                left_sidebar_glass,
+                left_sidebar_content,
+                sidebar_drag_view,
+                sidebar_scroll,
+                sidebar_doc,
+                sidebar_footer,
+                sidebar_nav_bgs,
+                sidebar_nav_lbls,
+                sidebar_pl_rows,
+                sidebar_user_lbl,
+                sidebar_user_ava_view,
+                sidebar_update_dot,
+                right_sidebar_glass,
                 vol_glass,
                 lbl_vol_pct,
                 vol_slider,
@@ -1214,13 +1697,17 @@ impl MacOsNowPlayingBar {
                 ctx_ptr: dummy_ctx,
                 win_w: Cell::new(init_win_w),
                 win_h: Cell::new(init_win_h),
+                right_sidebar_w: Cell::new(0.0),
                 seek_hovered: Cell::new(false),
                 vol_open: Cell::new(false),
                 settings_open: Cell::new(false),
                 lyrics_avail: Cell::new(false),
                 queue_avail: Cell::new(true),
-                visible: Cell::new(true),
+                visible: Cell::new(false),
                 current_art_url: std::cell::RefCell::new(String::new()),
+                sidebar_user_ava_url: RefCell::new(String::new()),
+                sidebar_pl_urls: RefCell::new(Vec::new()),
+                sidebar_art_cache: RefCell::new(HashMap::new()),
                 last_playing: Cell::new(false),
                 last_repeat_mode: Cell::new(0),
             });
@@ -1270,9 +1757,23 @@ impl MacOsNowPlayingBar {
             f_set_bool(self.pill_glass, sel(c"setHidden:"), !visible);
             f_set_bool(self.nav_glass, sel(c"setHidden:"), !visible);
             if !visible {
+                f_set_bool(self.left_sidebar_container, sel(c"setHidden:"), true);
+                f_set_bool(self.right_sidebar_glass, sel(c"setHidden:"), true);
                 self.set_volume_popover_open(false);
             }
         }
+        if visible {
+            self.relayout();
+        }
+    }
+
+    pub fn set_right_sidebar_width(&self, width: f64) {
+        let clamped = width.max(0.0);
+        if (self.right_sidebar_w.get() - clamped).abs() < 0.5 {
+            return;
+        }
+        self.right_sidebar_w.set(clamped);
+        self.relayout();
     }
 
     pub fn dismiss_popovers(&self) {
@@ -1295,15 +1796,14 @@ impl MacOsNowPlayingBar {
         let compact = win_w <= 640.0;
         let side_w = if compact { 0.0 } else { 220.0 };
         let avail = (win_w - side_w).max(280.0);
-        let set_w = 460.0;
-        let set_h = 412.0;
+        let set_w = 480.0;
+        let set_h = 460.0;
         let set_x = if self.visible.get() && !compact {
             (side_w + (avail - set_w) * 0.5).max(16.0).round()
         } else {
             ((win_w - set_w) * 0.5).max(16.0).round()
         };
         let target_y = ((win_h - set_h) * 0.5).max(20.0).round();
-        let top_y = win_h + 12.0;
 
         unsafe {
             let f_set_bool: unsafe extern "C" fn(*mut c_void, *mut c_void, bool) =
@@ -1314,10 +1814,19 @@ impl MacOsNowPlayingBar {
                 std::mem::transmute(objc_msgSend as *const ());
             let f_get_obj: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void =
                 std::mem::transmute(objc_msgSend as *const ());
+            let f_set_obj: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) =
+                std::mem::transmute(objc_msgSend as *const ());
             let f_void: unsafe extern "C" fn(*mut c_void, *mut c_void) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let f_timing: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> *mut c_void =
                 std::mem::transmute(objc_msgSend as *const ());
 
             let anim_cls = cls(c"NSAnimationContext");
+            let ease_out = f_timing(
+                cls(c"CAMediaTimingFunction"),
+                sel(c"functionWithName:"),
+                nsstring("easeOut"),
+            );
             if open {
                 self.relayout();
                 f_set_f64(self.settings_backdrop, sel(c"setAlphaValue:"), 0.0);
@@ -1325,15 +1834,18 @@ impl MacOsNowPlayingBar {
                 f_set_frame(
                     self.settings_glass,
                     sel(c"setFrame:"),
-                    NSRect::new(set_x, top_y, set_w, set_h),
+                    NSRect::new(set_x, target_y - 8.0, set_w, set_h),
                 );
                 f_set_bool(self.settings_backdrop, sel(c"setHidden:"), false);
                 f_set_bool(self.settings_glass, sel(c"setHidden:"), false);
 
                 f_void(anim_cls, sel(c"beginGrouping"));
                 let ctx = f_get_obj(anim_cls, sel(c"currentContext"));
-                f_set_f64(ctx, sel(c"setDuration:"), 0.22);
+                f_set_f64(ctx, sel(c"setDuration:"), 0.18);
                 f_set_bool(ctx, sel(c"setAllowsImplicitAnimation:"), true);
+                if !ease_out.is_null() {
+                    f_set_obj(ctx, sel(c"setTimingFunction:"), ease_out);
+                }
                 let back_anim = f_get_obj(self.settings_backdrop, sel(c"animator"));
                 let glass_anim = f_get_obj(self.settings_glass, sel(c"animator"));
                 f_set_f64(back_anim, sel(c"setAlphaValue:"), 1.0);
@@ -1347,8 +1859,11 @@ impl MacOsNowPlayingBar {
             } else {
                 f_void(anim_cls, sel(c"beginGrouping"));
                 let ctx = f_get_obj(anim_cls, sel(c"currentContext"));
-                f_set_f64(ctx, sel(c"setDuration:"), 0.18);
+                f_set_f64(ctx, sel(c"setDuration:"), 0.14);
                 f_set_bool(ctx, sel(c"setAllowsImplicitAnimation:"), true);
+                if !ease_out.is_null() {
+                    f_set_obj(ctx, sel(c"setTimingFunction:"), ease_out);
+                }
                 let back_anim = f_get_obj(self.settings_backdrop, sel(c"animator"));
                 let glass_anim = f_get_obj(self.settings_glass, sel(c"animator"));
                 f_set_f64(back_anim, sel(c"setAlphaValue:"), 0.0);
@@ -1356,7 +1871,7 @@ impl MacOsNowPlayingBar {
                 f_set_frame(
                     glass_anim,
                     sel(c"setFrame:"),
-                    NSRect::new(set_x, top_y, set_w, set_h),
+                    NSRect::new(set_x, target_y - 6.0, set_w, set_h),
                 );
                 f_void(anim_cls, sel(c"endGrouping"));
                 f_set_bool(self.settings_backdrop, sel(c"setHidden:"), true);
@@ -1371,6 +1886,7 @@ impl MacOsNowPlayingBar {
         blocked: u64,
         redesign: bool,
         spotdl_enabled: bool,
+        _native_settings: bool,
         account_tier: &str,
         update_ver: Option<&str>,
     ) {
@@ -1416,39 +1932,93 @@ impl MacOsNowPlayingBar {
 
     fn set_volume_popover_open(&self, open: bool) {
         let next = open && self.visible.get();
+        let was_open = self.vol_open.get();
         self.vol_open.set(next);
+
+        let win_w = self.win_w.get().max(320.0);
+        let compact = win_w <= 640.0;
+        let side_w = if compact { 0.0 } else { 220.0 };
+        let avail = (win_w - side_w).max(280.0);
+        let pill_w = if compact {
+            (win_w - 20.0).max(280.0)
+        } else {
+            (avail - 32.0).clamp(380.0, 684.0)
+        };
+        let pill_h = 56.0;
+        let pill_x = (side_w + (avail - pill_w) * 0.5).round();
+        let pill_y = 14.0;
+        let vol_w = 236.0;
+        let vol_h = 102.0;
+        let vol_x = (pill_x + pill_w - vol_w).max(12.0);
+        let vol_y = pill_y + pill_h + 10.0;
+
         unsafe {
             let f_set_bool: unsafe extern "C" fn(*mut c_void, *mut c_void, bool) =
                 std::mem::transmute(objc_msgSend as *const ());
+            let f_set_f64: unsafe extern "C" fn(*mut c_void, *mut c_void, c_double) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let f_set_frame: unsafe extern "C" fn(*mut c_void, *mut c_void, NSRect) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let f_get_obj: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void =
+                std::mem::transmute(objc_msgSend as *const ());
             let f_set_obj: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) =
                 std::mem::transmute(objc_msgSend as *const ());
-            f_set_bool(self.vol_glass, sel(c"setHidden:"), !next);
+            let f_void: unsafe extern "C" fn(*mut c_void, *mut c_void) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let f_timing: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> *mut c_void =
+                std::mem::transmute(objc_msgSend as *const ());
+
             let tint = if next {
                 srgb_color(0.118, 0.843, 0.376, 1.0)
             } else {
                 system_color(c"labelColor")
             };
             f_set_obj(self.btn_vol, sel(c"setContentTintColor:"), tint);
+
+            if next && !was_open {
+                let anim_cls = cls(c"NSAnimationContext");
+                let ease_out = f_timing(
+                    cls(c"CAMediaTimingFunction"),
+                    sel(c"functionWithName:"),
+                    nsstring("easeOut"),
+                );
+                f_set_f64(self.vol_glass, sel(c"setAlphaValue:"), 0.0);
+                f_set_frame(
+                    self.vol_glass,
+                    sel(c"setFrame:"),
+                    NSRect::new(vol_x, vol_y - 8.0, vol_w, vol_h),
+                );
+                f_set_bool(self.vol_glass, sel(c"setHidden:"), false);
+
+                f_void(anim_cls, sel(c"beginGrouping"));
+                let ctx = f_get_obj(anim_cls, sel(c"currentContext"));
+                f_set_f64(ctx, sel(c"setDuration:"), 0.16);
+                f_set_bool(ctx, sel(c"setAllowsImplicitAnimation:"), true);
+                if !ease_out.is_null() {
+                    f_set_obj(ctx, sel(c"setTimingFunction:"), ease_out);
+                }
+                let vol_anim = f_get_obj(self.vol_glass, sel(c"animator"));
+                f_set_f64(vol_anim, sel(c"setAlphaValue:"), 1.0);
+                f_set_frame(
+                    vol_anim,
+                    sel(c"setFrame:"),
+                    NSRect::new(vol_x, vol_y, vol_w, vol_h),
+                );
+                f_void(anim_cls, sel(c"endGrouping"));
+            } else if !next {
+                f_set_bool(self.vol_glass, sel(c"setHidden:"), true);
+                f_set_f64(self.vol_glass, sel(c"setAlphaValue:"), 1.0);
+                f_set_frame(
+                    self.vol_glass,
+                    sel(c"setFrame:"),
+                    NSRect::new(vol_x, vol_y, vol_w, vol_h),
+                );
+            }
         }
-        self.relayout();
     }
 
     fn set_seek_hovered(&self, hovered: bool) {
-        if self.seek_hovered.get() == hovered {
-            return;
-        }
         self.seek_hovered.set(hovered);
-        unsafe {
-            let f_set_ulong: unsafe extern "C" fn(*mut c_void, *mut c_void, c_ulong) =
-                std::mem::transmute(objc_msgSend as *const ());
-            // Expand native Liquid Glass seeker on hover: Mini (2) -> Regular (0)
-            f_set_ulong(
-                self.seek_slider,
-                sel(c"setControlSize:"),
-                if hovered { 0 } else { 2 },
-            );
-        }
-        self.relayout();
     }
 
     pub fn sync_volume(&self, volume: u8, muted: bool) {
@@ -1660,6 +2230,164 @@ impl MacOsNowPlayingBar {
         }
     }
 
+    pub fn sync_sidebar(&self, state: &SidebarSync) -> Vec<String> {
+        let mut to_fetch = Vec::new();
+        unsafe {
+            let f_set_obj: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let f_set_bool: unsafe extern "C" fn(*mut c_void, *mut c_void, bool) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let f_get_obj: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void =
+                std::mem::transmute(objc_msgSend as *const ());
+            let f_set_frame: unsafe extern "C" fn(*mut c_void, *mut c_void, NSRect) =
+                std::mem::transmute(objc_msgSend as *const ());
+
+            for (idx, &bg) in self.sidebar_nav_bgs.iter().enumerate() {
+                let active = SIDEBAR_NAV_KEYS.get(idx).copied() == Some(state.active_nav.as_str());
+                let layer = f_get_obj(bg, sel(c"layer"));
+                if !layer.is_null() {
+                    let bg_color = if active {
+                        srgb_color(1.0, 1.0, 1.0, 0.14)
+                    } else {
+                        system_color(c"clearColor")
+                    };
+                    f_set_obj(
+                        layer,
+                        sel(c"setBackgroundColor:"),
+                        f_get_obj(bg_color, sel(c"CGColor")),
+                    );
+                }
+                if let Some(&lbl) = self.sidebar_nav_lbls.get(idx) {
+                    let txt_color = srgb_color(1.0, 1.0, 1.0, 1.0);
+                    f_set_obj(lbl, sel(c"setTextColor:"), txt_color);
+                }
+            }
+
+            let user_display = if state.user_name.is_empty() {
+                "Account"
+            } else {
+                &state.user_name
+            };
+            f_set_obj(
+                self.sidebar_user_lbl,
+                sel(c"setStringValue:"),
+                nsstring(user_display),
+            );
+            f_set_bool(
+                self.sidebar_update_dot,
+                sel(c"setHidden:"),
+                !state.update_available,
+            );
+
+            *self.sidebar_user_ava_url.borrow_mut() = state.user_ava_url.clone();
+            let cache = self.sidebar_art_cache.borrow();
+            if state.user_ava_url.is_empty() {
+                f_set_obj(
+                    self.sidebar_user_ava_view,
+                    sel(c"setImage:"),
+                    sf_symbol("person.crop.circle.fill", 18.0, 0.2),
+                );
+            } else if let Some(bytes) = cache.get(&state.user_ava_url) {
+                Self::apply_image_bytes(self.sidebar_user_ava_view, bytes);
+            } else if state.user_ava_url.starts_with("https://") {
+                to_fetch.push(state.user_ava_url.clone());
+            }
+
+            let mut pl_urls = Vec::with_capacity(self.sidebar_pl_rows.len());
+            let mut visible_count = 0usize;
+            for (idx, &(row, art_iv, lbl)) in self.sidebar_pl_rows.iter().enumerate() {
+                if let Some(pl) = state.playlists.get(idx) {
+                    visible_count = idx + 1;
+                    f_set_bool(row, sel(c"setHidden:"), false);
+                    f_set_obj(lbl, sel(c"setStringValue:"), nsstring(&pl.title));
+                    pl_urls.push(pl.art_url.clone());
+                    if pl.art_url.is_empty() {
+                        f_set_obj(art_iv, sel(c"setImage:"), sf_symbol("music.note", 11.0, 0.2));
+                    } else if let Some(bytes) = cache.get(&pl.art_url) {
+                        Self::apply_image_bytes(art_iv, bytes);
+                    } else {
+                        f_set_obj(art_iv, sel(c"setImage:"), sf_symbol("music.note", 11.0, 0.2));
+                        if pl.art_url.starts_with("https://") && !to_fetch.contains(&pl.art_url) {
+                            to_fetch.push(pl.art_url.clone());
+                        }
+                    }
+                } else {
+                    f_set_bool(row, sel(c"setHidden:"), true);
+                }
+            }
+            drop(cache);
+            *self.sidebar_pl_urls.borrow_mut() = pl_urls;
+
+            // Base nav items + 2 section headers take ~346pt; each playlist row adds 32pt
+            let doc_h = 346.0 + (visible_count as f64) * 32.0 + 12.0;
+            f_set_frame(
+                self.sidebar_doc,
+                sel(c"setFrame:"),
+                NSRect::new(0.0, 0.0, 220.0, doc_h),
+            );
+        }
+        to_fetch
+    }
+
+    pub fn set_sidebar_art_bytes(&self, url: &str, bytes: &[u8]) {
+        if bytes.is_empty() {
+            return;
+        }
+        self.sidebar_art_cache
+            .borrow_mut()
+            .insert(url.to_string(), bytes.to_vec());
+        unsafe {
+            if *self.sidebar_user_ava_url.borrow() == url {
+                Self::apply_image_bytes(self.sidebar_user_ava_view, bytes);
+            }
+            let pl_urls = self.sidebar_pl_urls.borrow();
+            for (idx, pl_url) in pl_urls.iter().enumerate() {
+                if pl_url == url
+                    && let Some(&(_, art_iv, _)) = self.sidebar_pl_rows.get(idx)
+                {
+                    Self::apply_image_bytes(art_iv, bytes);
+                }
+            }
+        }
+    }
+
+    unsafe fn apply_image_bytes(image_view: *mut c_void, bytes: &[u8]) {
+        unsafe {
+            let f_data: unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *const c_void,
+                usize,
+            ) -> *mut c_void = std::mem::transmute(objc_msgSend as *const ());
+            let ns_data = f_data(
+                cls(c"NSData"),
+                sel(c"dataWithBytes:length:"),
+                bytes.as_ptr().cast(),
+                bytes.len(),
+            );
+            if ns_data.is_null() {
+                return;
+            }
+            let f_alloc: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void =
+                std::mem::transmute(objc_msgSend as *const ());
+            let f_init_data: unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *mut c_void,
+            ) -> *mut c_void = std::mem::transmute(objc_msgSend as *const ());
+            let img = f_init_data(
+                f_alloc(cls(c"NSImage"), sel(c"alloc")),
+                sel(c"initWithData:"),
+                ns_data,
+            );
+            if !img.is_null() {
+                let f_set_obj: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) =
+                    std::mem::transmute(objc_msgSend as *const ());
+                f_set_obj(image_view, sel(c"setImage:"), img);
+            }
+        }
+    }
+
     fn relayout(&self) {
         let _ = self.parent_content_view;
         let win_w = self.win_w.get().max(320.0);
@@ -1739,31 +2467,17 @@ impl MacOsNowPlayingBar {
             f_set_bool(self.lbl_time, sel(c"setHidden:"), time_w == 0.0);
             let meta_w = (center_w - time_w - 4.0).max(60.0);
 
-            if self.seek_hovered.get() {
-                // Expanded Liquid Glass seeker on hover
-                f_set_frame(self.lbl_title, sel(c"setFrame:"), NSRect::new(0.0, 35.0, meta_w, 15.0));
-                f_set_frame(self.lbl_artist, sel(c"setFrame:"), NSRect::new(0.0, 22.0, meta_w, 13.0));
-                if time_w > 0.0 {
-                    f_set_frame(
-                        self.lbl_time,
-                        sel(c"setFrame:"),
-                        NSRect::new(center_w - time_w, 25.0, time_w, 14.0),
-                    );
-                }
-                f_set_frame(self.seek_slider, sel(c"setFrame:"), NSRect::new(0.0, 0.0, center_w, 22.0));
-            } else {
-                // Sleek compact seeker at rest
-                f_set_frame(self.lbl_title, sel(c"setFrame:"), NSRect::new(0.0, 32.0, meta_w, 16.0));
-                f_set_frame(self.lbl_artist, sel(c"setFrame:"), NSRect::new(0.0, 18.0, meta_w, 14.0));
-                if time_w > 0.0 {
-                    f_set_frame(
-                        self.lbl_time,
-                        sel(c"setFrame:"),
-                        NSRect::new(center_w - time_w, 23.0, time_w, 14.0),
-                    );
-                }
-                f_set_frame(self.seek_slider, sel(c"setFrame:"), NSRect::new(0.0, 3.0, center_w, 13.0));
+            // Keep track name, artist, time, and seeker stationary on hover
+            f_set_frame(self.lbl_title, sel(c"setFrame:"), NSRect::new(0.0, 32.0, meta_w, 16.0));
+            f_set_frame(self.lbl_artist, sel(c"setFrame:"), NSRect::new(0.0, 18.0, meta_w, 14.0));
+            if time_w > 0.0 {
+                f_set_frame(
+                    self.lbl_time,
+                    sel(c"setFrame:"),
+                    NSRect::new(center_w - time_w, 23.0, time_w, 14.0),
+                );
             }
+            f_set_frame(self.seek_slider, sel(c"setFrame:"), NSRect::new(0.0, 3.0, center_w, 13.0));
 
             // Volume popover anchored above right end of Now Playing bar
             let vol_w = 236.0;
@@ -1775,8 +2489,48 @@ impl MacOsNowPlayingBar {
                 NSRect::new(vol_x, vol_y, vol_w, 102.0),
             );
 
-            // Centered Native Liquid Glass Settings Panel on top of what's currently open
+            // Centered Native Liquid Glass Settings Panel + Sidebars
             let win_h = self.win_h.get().max(360.0);
+            let show_left_glass = self.visible.get() && !compact;
+            f_set_bool(self.left_sidebar_container, sel(c"setHidden:"), !show_left_glass);
+            if show_left_glass {
+                f_set_frame(
+                    self.left_sidebar_container,
+                    sel(c"setFrame:"),
+                    NSRect::new(0.0, 0.0, 220.0, win_h),
+                );
+                f_set_frame(
+                    self.left_sidebar_content,
+                    sel(c"setFrame:"),
+                    NSRect::new(0.0, 0.0, 220.0, win_h),
+                );
+                f_set_frame(
+                    self.sidebar_drag_view,
+                    sel(c"setFrame:"),
+                    NSRect::new(0.0, (win_h - 52.0).max(0.0), 220.0, 52.0),
+                );
+                f_set_frame(
+                    self.sidebar_footer,
+                    sel(c"setFrame:"),
+                    NSRect::new(0.0, 0.0, 220.0, 48.0),
+                );
+                f_set_frame(
+                    self.sidebar_scroll,
+                    sel(c"setFrame:"),
+                    NSRect::new(0.0, 48.0, 220.0, (win_h - 52.0 - 48.0).max(40.0)),
+                );
+            }
+            let right_w = self.right_sidebar_w.get();
+            let show_right_glass = self.visible.get() && !compact && right_w > 0.5;
+            f_set_bool(self.right_sidebar_glass, sel(c"setHidden:"), !show_right_glass);
+            if show_right_glass {
+                f_set_frame(
+                    self.right_sidebar_glass,
+                    sel(c"setFrame:"),
+                    NSRect::new((win_w - right_w).max(0.0), 0.0, right_w, win_h),
+                );
+            }
+
             let nav_x = if compact { 48.0 } else { 236.0 };
             let nav_y = (win_h - 44.0).max(16.0);
             f_set_frame(
@@ -1789,8 +2543,8 @@ impl MacOsNowPlayingBar {
                 sel(c"setFrame:"),
                 NSRect::new(0.0, 0.0, win_w, win_h),
             );
-            let set_w = 460.0;
-            let set_h = 412.0;
+            let set_w = 480.0;
+            let set_h = 460.0;
             let set_x = if self.visible.get() && !compact {
                 (side_w + (avail - set_w) * 0.5).max(16.0).round()
             } else {
@@ -1859,6 +2613,32 @@ pub fn parse_now_playing_ipc(payload: &str) -> NowPlayingSync {
             "lo" => out.lyrics_on = v == "1",
             "qa" => out.queue_avail = v == "1",
             "qo" => out.queue_on = v == "1",
+            _ => {}
+        }
+    }
+    out
+}
+
+pub fn parse_sidebar_ipc(payload: &str) -> SidebarSync {
+    let mut out = SidebarSync::default();
+    for line in payload.lines() {
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
+        match k {
+            "nav" => out.active_nav = v.to_string(),
+            "user" => out.user_name = v.to_string(),
+            "ava" => out.user_ava_url = v.to_string(),
+            "upd" => out.update_available = v == "1",
+            "pl" if out.playlists.len() < 16 => {
+                let (title, art_url) = v.split_once('\t').unwrap_or((v, ""));
+                if !title.is_empty() {
+                    out.playlists.push(SidebarPlaylistItem {
+                        title: title.to_string(),
+                        art_url: art_url.to_string(),
+                    });
+                }
+            }
             _ => {}
         }
     }

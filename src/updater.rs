@@ -18,16 +18,23 @@ pub struct StagedUpdate {
 }
 
 pub fn cleanup_old_binary() {
+    let staged = staged_update_path();
+    if staged.exists() {
+        let _ = fs::remove_file(&staged);
+    }
+
+    let marker = cleanup_marker_path();
+    if !marker.exists() {
+        return;
+    }
+    let _ = fs::remove_file(&marker);
+
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
     let old_path = staged_sibling(&exe, "old");
     if old_path.exists() {
         let _ = fs::remove_file(old_path);
-    }
-    let new_path = staged_sibling(&exe, "new");
-    if new_path.exists() {
-        let _ = fs::remove_file(new_path);
     }
 }
 
@@ -39,8 +46,10 @@ pub fn check_and_stage_update() -> Option<StagedUpdate> {
         return None;
     }
 
-    let exe = std::env::current_exe().ok()?;
-    let staged_path = staged_sibling(&exe, "new");
+    let staged_path = staged_update_path();
+    if let Some(parent) = staged_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
     let binary = http_get_bytes(&release.download_url)?;
 
     if !is_valid_binary(&binary) {
@@ -76,14 +85,36 @@ pub fn apply_staged_update(staged_path: &Path, relaunch: bool) -> bool {
     }
 
     if fs::rename(staged_path, &current_exe).is_err() {
-        let _ = fs::rename(&backup_exe, &current_exe);
-        return false;
+        if fs::copy(staged_path, &current_exe).is_err() {
+            let _ = fs::rename(&backup_exe, &current_exe);
+            return false;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&current_exe, fs::Permissions::from_mode(0o755));
+        }
+        let _ = fs::remove_file(staged_path);
     }
+
+    let marker = cleanup_marker_path();
+    if let Some(parent) = marker.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let _ = fs::write(&marker, b"1");
 
     if relaunch {
         let _ = std::process::Command::new(&current_exe).spawn();
     }
     true
+}
+
+fn staged_update_path() -> PathBuf {
+    crate::state::app_data_dir().join("rustmyspotify.new")
+}
+
+fn cleanup_marker_path() -> PathBuf {
+    crate::state::app_data_dir().join(".pending_old_cleanup")
 }
 
 fn staged_sibling(exe: &Path, suffix: &str) -> PathBuf {

@@ -44,8 +44,10 @@ pub const INIT_SCRIPT: &str = r##"
             margin: 0 !important;
             padding: 0 !important;
             overflow: auto !important;
+            overflow-x: hidden !important;
             transform: translate3d(0, 0, 0) !important;
             overscroll-behavior: none !important;
+            overscroll-behavior-x: none !important;
         }
         body > #main,
         body > .Root,
@@ -70,17 +72,50 @@ pub const INIT_SCRIPT: &str = r##"
         }
         ::-webkit-scrollbar {
             width: 10px;
-            height: 10px;
+            height: 0 !important;
+        }
+        ::-webkit-scrollbar:horizontal {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
+        ::-webkit-scrollbar-thumb:horizontal {
+            display: none !important;
+            background: transparent !important;
+        }
+        .os-scrollbar-horizontal,
+        [data-overlayscrollbars-viewport] ~ .os-scrollbar-horizontal {
+            display: none !important;
+            height: 0 !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+        .os-scrollbar-vertical,
+        [data-overlayscrollbars-viewport] ~ .os-scrollbar-vertical {
+            opacity: 0 !important;
+            transition: opacity 180ms ease !important;
+        }
+        .os-scrollbar-vertical:hover,
+        .os-scrollbar-vertical:active,
+        [data-overlayscrollbars-viewport] ~ .os-scrollbar-vertical:hover,
+        [data-overlayscrollbars-viewport] ~ .os-scrollbar-vertical:active,
+        html[data-rms-vscroll="1"] .os-scrollbar-vertical,
+        html[data-rms-vscroll="1"] [data-overlayscrollbars-viewport] ~ .os-scrollbar-vertical {
+            opacity: 1 !important;
         }
         ::-webkit-scrollbar-track {
             background: transparent;
         }
         ::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.22);
+            background: transparent !important;
             border-radius: 5px;
         }
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.36);
+        html[data-rms-vscroll="1"] ::-webkit-scrollbar-thumb:vertical {
+            background: rgba(255, 255, 255, 0.22) !important;
+        }
+        ::-webkit-scrollbar-thumb:vertical:hover,
+        ::-webkit-scrollbar-thumb:vertical:active {
+            background: rgba(255, 255, 255, 0.36) !important;
         }
 
         /* ==================================================================
@@ -107,6 +142,67 @@ pub const INIT_SCRIPT: &str = r##"
             --panel-gap: 0px !important;
         }
 
+        html[data-rms-os="macos"][data-rms-ui="fusion"],
+        html[data-rms-os="macos"][data-rms-ui="fusion"] body {
+            background: transparent !important;
+            background-color: transparent !important;
+        }
+        html[data-rms-os="macos"][data-rms-ui="fusion"]::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            right: var(--rms-right-w, 0px);
+            background: #141414;
+            z-index: -2147483647;
+            pointer-events: none;
+        }
+        html[data-rms-os="macos"][data-rms-ui="fusion"] body {
+            padding-left: 0 !important;
+        }
+        html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view {
+            padding-left: 0 !important;
+            background: transparent !important;
+            background-color: transparent !important;
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            bottom: 0 !important;
+            right: 0 !important;
+            width: auto !important;
+            height: auto !important;
+            max-width: none !important;
+            margin: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            z-index: 0 !important;
+        }
+        html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view .main-view-container,
+        html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view .main-view-container__scroll-node-child {
+            border: 0 !important;
+            margin-right: 0 !important;
+            margin-bottom: 0 !important;
+        }
+        html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view .main-view-container__scroll-node-child {
+            padding-left: 220px !important;
+            box-sizing: border-box !important;
+        }
+        html[data-rms-os="macos"][data-rms-ui="fusion"] [data-testid="home-page"] section[data-testid="component-shelf"] {
+            margin-left: -220px !important;
+            width: calc(100% + 220px) !important;
+            box-sizing: border-box !important;
+        }
+        html[data-rms-os="macos"][data-rms-ui="fusion"] [data-testid="home-page"] section[data-testid="component-shelf"] > div:first-child {
+            padding-left: 244px !important;
+            padding-right: calc(var(--rms-right-w, 0px) + 24px) !important;
+        }
+        html[data-rms-os="macos"][data-rms-ui="fusion"] [data-testid="home-page"] section[data-testid="component-shelf"] [role="list"],
+        html[data-rms-os="macos"][data-rms-ui="fusion"] [data-testid="home-page"] section[data-testid="component-shelf"] > div:not(:first-child):not(:has([role="list"])) {
+            padding-left: 244px !important;
+            scroll-padding-left: 244px !important;
+        }
         html[data-rms-ui="fusion"] body {
             top: 0 !important;
             height: 100vh !important;
@@ -116,6 +212,7 @@ pub const INIT_SCRIPT: &str = r##"
             box-sizing: border-box !important;
             padding-left: 220px !important;
             background: #141414 !important;
+            overflow-x: hidden !important;
             transform: none !important;
         }
 
@@ -184,6 +281,22 @@ pub const INIT_SCRIPT: &str = r##"
             border-radius: 0 !important;
             padding-bottom: 84px !important;
         }
+        html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view + div:not([data-rms-empty-right="1"]) {
+            background: transparent !important;
+            background-color: transparent !important;
+            border-left: 0 !important;
+            padding-bottom: 0 !important;
+        }
+        @media (prefers-color-scheme: light) {
+            html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view + div:not([data-rms-empty-right="1"]) {
+                --rms-rule: rgb(0 0 0 / 0.12);
+                color: #141416 !important;
+                --text-base: #141416 !important;
+                --text-subdued: #52525b !important;
+                --background-elevated-base: rgb(255 255 255 / 0.45) !important;
+                --background-elevated-highlight: rgb(255 255 255 / 0.65) !important;
+            }
+        }
         html[data-rms-ui="fusion"] #main-view + div:not([data-rms-empty-right="1"]) [data-overlayscrollbars-viewport] {
             padding-bottom: 84px !important;
         }
@@ -199,15 +312,86 @@ pub const INIT_SCRIPT: &str = r##"
             border-radius: 0 !important;
             padding-top: 50px !important;
             box-sizing: border-box !important;
+            overflow-x: hidden !important;
+            overscroll-behavior-x: none !important;
         }
         html[data-rms-ui="fusion"] #main-view > div,
         html[data-rms-ui="fusion"] .main-view-container,
         html[data-rms-ui="fusion"] #main-view [data-overlayscrollbars-viewport],
+        html[data-rms-ui="fusion"] .main-view-container__scroll-node-child,
         html[data-rms-ui="fusion"] [data-testid="home-page"],
         html[data-rms-ui="fusion"] [data-testid="home-page"] > div {
             background-color: #141414 !important;
             background-image: none !important;
             border-radius: 0 !important;
+            overflow-x: hidden !important;
+            overscroll-behavior-x: none !important;
+        }
+        /* Non-scroller wrappers must not become nested scroll boxes (they clipped albums short of the window edge) */
+        html[data-rms-ui="fusion"] #main-view,
+        html[data-rms-ui="fusion"] #main-view * {
+            clip-path: none !important;
+            mask: none !important;
+            -webkit-mask: none !important;
+            contain: none !important;
+        }
+        html[data-rms-ui="fusion"] #main-view .os-host,
+        html[data-rms-ui="fusion"] #main-view .os-padding,
+        html[data-rms-ui="fusion"] #main-view .main-view-container__scroll-node,
+        html[data-rms-ui="fusion"] #main-view [data-overlayscrollbars],
+        html[data-rms-ui="fusion"] #main-view [data-overlayscrollbars-viewport] {
+            position: absolute !important;
+            inset: 0 !important;
+            width: auto !important;
+            height: auto !important;
+            max-height: none !important;
+            margin: 0 !important;
+            border: 0 !important;
+            overflow-y: auto !important;
+            overflow-x: clip !important;
+            scrollbar-width: none !important;
+        }
+        html[data-rms-ui="fusion"] #main-view [data-overlayscrollbars-viewport]::-webkit-scrollbar {
+            display: none !important;
+        }
+        html[data-rms-ui="fusion"] #main-view .main-view-container__scroll-node-child {
+            padding-top: 50px !important;
+        }
+        html[data-rms-ui="fusion"][data-rms-route="search"] #main-view .main-view-container__scroll-node-child {
+            padding-top: 100px !important;
+        }
+        html[data-rms-ui="fusion"] #main-view,
+        html[data-rms-ui="fusion"][data-rms-route="search"] #main-view {
+            padding-top: 0 !important;
+        }
+        /* Root cause of the bottom cut: padding on the outer viewport shrank the inner scroller (height:100%) by 112px */
+        html[data-rms-ui="fusion"] #main-view [data-overlayscrollbars-viewport],
+        html[data-rms-ui="fusion"] #main-view .main-view-container__scroll-node {
+            padding-bottom: 0 !important;
+        }
+        html[data-rms-ui="fusion"] #main-view .main-view-container__scroll-node-child {
+            height: 100% !important;
+            box-sizing: border-box !important;
+        }
+        html[data-rms-ui="fusion"] .main-view-container,
+        html[data-rms-ui="fusion"] [data-testid="home-page"],
+        html[data-rms-ui="fusion"] [data-testid="home-page"] > div {
+            overflow-x: clip !important;
+            overflow-y: visible !important;
+            height: auto !important;
+            max-height: none !important;
+            padding-right: 0 !important;
+            margin-right: 0 !important;
+        }
+        html[data-rms-os="macos"][data-rms-ui="fusion"] .main-view-container,
+        html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view .main-view-container__scroll-node-child,
+        html[data-rms-os="macos"][data-rms-ui="fusion"] [data-testid="home-page"],
+        html[data-rms-os="macos"][data-rms-ui="fusion"] [data-testid="home-page"] > div {
+            overflow-x: visible !important;
+        }
+        html[data-rms-ui="fusion"] #main-view > div,
+        html[data-rms-ui="fusion"] .main-view-container {
+            height: 100% !important;
         }
         /* Neutralize Spotify's ambient top linear-gradient/header tint seam behind window controls */
         html[data-rms-ui="fusion"] #main-view div[style*="background-color"]:empty:not(button *):not(a *) {
@@ -244,9 +428,51 @@ pub const INIT_SCRIPT: &str = r##"
         html[data-rms-ui="fusion"] [data-testid="home-page"] > div > div:first-child {
             padding-top: 12px !important;
         }
+        html[data-rms-ui="fusion"] [data-rms-hidden-chips="1"],
+        html[data-rms-ui="fusion"] #main-view [data-testid="topbar-content-wrapper"]:has([role="checkbox"], [data-testid="chip"]),
+        html[data-rms-ui="fusion"] #main-view header[data-testid="topbar"]:has([role="checkbox"], [data-testid="chip"]),
+        html[data-rms-ui="fusion"] [data-testid="home-page"] > div > div:first-child:not(:has(section, [data-testid="component-shelf"], img)),
+        html[data-rms-ui="fusion"] [data-testid="home-page"] div:has(> [data-testid="chip"]),
+        html[data-rms-ui="fusion"] [data-testid="home-page"] div:has(> div > [data-testid="chip"]) {
+            display: none !important;
+        }
 
+        /* Let carousels run to the window's right edge instead of stopping at Spotify's 32px inline padding */
+        html[data-rms-ui="fusion"] #main-view .main-view-container__scroll-node-child {
+            padding-right: 0 !important;
+        }
+        html[data-rms-ui="fusion"] #main-view div:has(> [data-testid="carousel-scroller"]) {
+            margin-right: -40px !important;
+            margin-left: -252px !important;
+        }
+        html[data-rms-ui="fusion"] #main-view [data-testid="carousel-scroller"] {
+            padding-left: 252px !important;
+            scroll-padding-left: 252px !important;
+            padding-right: calc(40px + var(--rms-right-w, 0px)) !important;
+            box-sizing: content-box !important;
+        }
+        @media (max-width: 640px) {
+            html[data-rms-ui="fusion"] #main-view div:has(> [data-testid="carousel-scroller"]) {
+                margin-left: -8px !important;
+            }
+            html[data-rms-ui="fusion"] #main-view [data-testid="carousel-scroller"] {
+                padding-left: 0 !important;
+                scroll-padding-left: 0 !important;
+            }
+        }
+        /* Right sidebar: translucent liquid glass over the full-bleed main view */
+        html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view + div:not([data-rms-empty-right="1"]) {
+            --background-base: rgb(20 20 20 / 0.42) !important;
+            --background-elevated-base: rgb(255 255 255 / 0.07) !important;
+            --background-elevated-highlight: rgb(255 255 255 / 0.12) !important;
+            backdrop-filter: blur(40px) saturate(1.6) !important;
+            -webkit-backdrop-filter: blur(40px) saturate(1.6) !important;
+        }
+        html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view + div:not([data-rms-empty-right="1"]) aside,
+        html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view + div:not([data-rms-empty-right="1"]) #Desktop_PanelContainer_Id {
+            background-color: transparent !important;
+        }
         /* Leave generous scroll clearance under Spotify scroll viewports for floating capsule + inline search */
-        html[data-rms-ui="fusion"] #main-view [data-overlayscrollbars-viewport],
         html[data-rms-ui="fusion"] .main-view-container__scroll-node-child,
         html[data-rms-ui="fusion"] [data-testid="lyrics-page"] {
             padding-bottom: 112px !important;
@@ -467,7 +693,25 @@ pub const INIT_SCRIPT: &str = r##"
             padding: 0 !important;
         }
 
-        /* Roomy Tracklists across Playlists, Albums, Liked Songs, Artist, Queue, Search */
+        /* Hide playlist add collaborators & playlist option buttons (keep Play button & tracklist rows) */
+        html[data-rms-ui="fusion"] [data-testid="playlist-page"] [data-testid="add-collaborators-button"],
+        html[data-rms-ui="fusion"] [data-testid="playlist-page"] button[aria-label*="collaborator" i],
+        html[data-rms-ui="fusion"] [data-testid="playlist-page"] button[aria-label*="Invite" i],
+        html[data-rms-ui="fusion"] [data-testid="playlist-page"] [data-testid="entity-header"] button:not(:has(h1, img)),
+        html[data-rms-ui="fusion"] [data-testid="playlist-page"] [data-testid="action-bar-row"] button:not([data-testid="play-button"]),
+        html[data-rms-ui="fusion"] [data-testid="playlist-page"] [data-testid="more-button"]:not([data-testid="tracklist-row"] *) {
+            display: none !important;
+        }
+
+        /* Remove sticky tracklist column header bar (# | Title | Album | Date added) and its sticky wrapper */
+        html[data-rms-ui="fusion"] [data-testid="tracklist-header"],
+        html[data-rms-ui="fusion"] [data-testid="tracklist"] div:has([data-testid="tracklist-header"]):not(:has([data-testid="tracklist-row"])),
+        html[data-rms-ui="fusion"] [data-testid="tracklist"] div:has([role="columnheader"]):not(:has([data-testid="tracklist-row"])),
+        html[data-rms-ui="fusion"] [data-testid="playlist-page"] div:has([data-testid="tracklist-header"]):not(:has([data-testid="tracklist-row"])),
+        html[data-rms-ui="fusion"] [data-testid="playlist-page"] div:has([role="columnheader"]):not(:has([data-testid="tracklist-row"])),
+        html[data-rms-ui="fusion"] [data-testid="playlist-page"] [role="row"]:has([role="columnheader"]) {
+            display: none !important;
+        }
         html[data-rms-ui="fusion"] [data-testid="tracklist-row"] {
             border-radius: 10px !important;
             border-bottom: 1px solid rgb(255 255 255 / 0.05) !important;
@@ -493,8 +737,12 @@ pub const INIT_SCRIPT: &str = r##"
             box-shadow: 0 18px 46px rgb(0 0 0 / 0.64) !important;
         }
         html[data-rms-ui="fusion"] [role="dialog"]:empty,
-        html[data-rms-ui="fusion"] [role="dialog"]:not(:has(button, a, input, [role="button"], img, svg)) {
+        html[data-rms-ui="fusion"] [role="dialog"]:not(:has(button, a, input, [role="button"], img, svg)),
+        html[data-rms-ui="fusion"] .ReactModal__Overlay:not(:has([role="dialog"], [role="alertdialog"], [aria-modal="true"])),
+        html[data-rms-ui="fusion"] [class*="GenericModal__overlay"]:not(:has([role="dialog"], [role="alertdialog"], [aria-modal="true"])),
+        html[data-rms-ui="fusion"] [data-testid="modal-overlay"]:not(:has([role="dialog"], [role="alertdialog"], [aria-modal="true"])) {
             display: none !important;
+            pointer-events: none !important;
         }
 
         /* Privacy blur for optional bug report screenshots */
@@ -517,7 +765,27 @@ pub const INIT_SCRIPT: &str = r##"
             }
         }
         @media (max-width: 640px) {
-            html[data-rms-ui="fusion"] body {
+            html[data-rms-os="macos"][data-rms-ui="fusion"]::before {
+                left: 0 !important;
+            }
+            html[data-rms-os="macos"][data-rms-ui="fusion"] body {
+                padding-left: 0 !important;
+            }
+            html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view,
+            html[data-rms-os="macos"][data-rms-ui="fusion"] #main-view .main-view-container__scroll-node-child {
+                padding-left: 0 !important;
+            }
+            html[data-rms-os="macos"][data-rms-ui="fusion"] [data-testid="home-page"] section[data-testid="component-shelf"] {
+                margin-left: 0 !important;
+                width: 100% !important;
+            }
+            html[data-rms-os="macos"][data-rms-ui="fusion"] [data-testid="home-page"] section[data-testid="component-shelf"] > div:first-child,
+            html[data-rms-os="macos"][data-rms-ui="fusion"] [data-testid="home-page"] section[data-testid="component-shelf"] [role="list"],
+            html[data-rms-os="macos"][data-rms-ui="fusion"] [data-testid="home-page"] section[data-testid="component-shelf"] > div:not(:first-child) {
+                padding-left: 0 !important;
+                scroll-padding-left: 0 !important;
+            }
+        html[data-rms-ui="fusion"] body {
                 padding-left: 0 !important;
             }
             html[data-rms-ui="fusion"] #main-view {
@@ -573,7 +841,8 @@ pub const INIT_SCRIPT: &str = r##"
         spotdlEnabled: true,
         spotdlAvailable: true,
         accountTier: 'unknown',
-        redesign: true,
+        redesign: detectNavigatorOs() === 'macos',
+        nativeSettings: true,
         platformOs: detectNavigatorOs(),
         searchMode: location.pathname.startsWith('/search'),
         lastPathname: location.pathname
@@ -583,7 +852,7 @@ pub const INIT_SCRIPT: &str = r##"
         if (!document.documentElement) return;
         document.documentElement.dataset.rmsOs = state.platformOs;
         const isWebPlayer = location.hostname === 'open.spotify.com';
-        const isFusion = Boolean(state.redesign && isWebPlayer);
+        const isFusion = Boolean(state.redesign && isWebPlayer && state.platformOs === 'macos');
         document.documentElement.dataset.rmsUi = isFusion ? 'fusion' : 'default';
         if (location.pathname !== state.lastPathname) {
             const wasSearch = state.lastPathname.startsWith('/search');
@@ -609,6 +878,139 @@ pub const INIT_SCRIPT: &str = r##"
                     rightSidebar.removeAttribute('data-rms-empty-right');
                 } else {
                     rightSidebar.setAttribute('data-rms-empty-right', '1');
+                }
+            }
+            const chipCandidates = document.querySelectorAll(
+                '#main-view [role="list"], #main-view [data-testid="topbar-content-wrapper"], #main-view header, #main-view [data-testid="home-page"] > div > div:first-child'
+            );
+            for (const el of chipCandidates) {
+                if (el.closest('[data-testid="component-shelf"], [data-testid="grid-container"]')) continue;
+                const chips = el.querySelectorAll('button, [role="checkbox"], [data-testid="chip"]');
+                if (chips.length < 2 || chips.length > 8) continue;
+                const labels = Array.from(chips).map((c) => (c.textContent || '').trim().toLowerCase());
+                if (
+                    labels.includes('all') &&
+                    labels.some((l) => l === 'music' || l === 'podcasts' || l === 'audiobooks')
+                ) {
+                    let target = el.closest('[data-testid="topbar-content-wrapper"], header[data-testid="topbar"], header');
+                    if (
+                        !target ||
+                        !target.closest('#main-view') ||
+                        target.querySelector('section, [data-testid="component-shelf"], [data-testid="grid-container"], img')
+                    ) {
+                        target = el;
+                        while (
+                            target.parentElement &&
+                            target.parentElement.closest('#main-view') &&
+                            target.parentElement.id !== 'main-view' &&
+                            target.parentElement.getAttribute('data-testid') !== 'home-page' &&
+                            !target.parentElement.classList.contains('main-view-container__scroll-node-child') &&
+                            !target.parentElement.querySelector('section, [data-testid="component-shelf"], [data-testid="grid-container"], img')
+                        ) {
+                            target = target.parentElement;
+                        }
+                    }
+                    if (target.getAttribute('data-rms-hidden-chips') !== '1') {
+                        target.setAttribute('data-rms-hidden-chips', '1');
+                        target.style.setProperty('display', 'none', 'important');
+                    }
+                }
+            }
+
+            // Hide playlist collaborator & option buttons and sticky tracklist header on playlist pages
+            const playlistPage = document.querySelector('[data-testid="playlist-page"]');
+            if (playlistPage) {
+                for (const btn of playlistPage.querySelectorAll('button')) {
+                    if (
+                        btn.getAttribute('data-testid') === 'play-button' ||
+                        btn.closest('[data-testid="play-button"], [data-testid="tracklist"], [data-testid="tracklist-row"]') ||
+                        btn.querySelector('h1, img')
+                    ) continue;
+                    const tid = btn.getAttribute('data-testid') || '';
+                    const lbl = `${btn.textContent || ''} ${btn.getAttribute('aria-label') || ''}`.trim();
+                    if (
+                        tid === 'more-button' ||
+                        tid === 'add-collaborators-button' ||
+                        btn.closest('[data-testid="entity-header"], [data-testid="action-bar-row"]') ||
+                        /^(add|\+?\s*add|name\s*&\s*details|edit details|invite collaborators|add collaborators|collaborators)$/i.test(lbl) ||
+                        /collaborator|invite|more options|edit details|enhance|smart shuffle|add to this playlist/i.test(lbl)
+                    ) {
+                        btn.style.setProperty('display', 'none', 'important');
+                    }
+                }
+                for (const hdr of playlistPage.querySelectorAll('[data-testid="tracklist-header"], [role="row"]:has([role="columnheader"]), [role="columnheader"]')) {
+                    let target = hdr;
+                    while (
+                        target.parentElement &&
+                        target.parentElement.closest('[data-testid="playlist-page"], [data-testid="tracklist"]') &&
+                        !target.parentElement.matches('[data-testid="playlist-page"], [data-testid="tracklist"], [data-testid="entity-header"], [data-testid="action-bar-row"]') &&
+                        !target.parentElement.querySelector('[data-testid="tracklist-row"], [data-testid="play-button"], h1')
+                    ) {
+                        target = target.parentElement;
+                    }
+                    target.style.setProperty('display', 'none', 'important');
+                }
+                for (const stickyEl of playlistPage.querySelectorAll('div')) {
+                    if (
+                        stickyEl.closest('[data-testid="tracklist-row"], [data-testid="entity-header"]') ||
+                        stickyEl.querySelector('[data-testid="tracklist-row"], [data-testid="play-button"], h1, img')
+                    ) continue;
+                    const pos = getComputedStyle(stickyEl).position;
+                    if (pos === 'sticky' || pos === '-webkit-sticky') {
+                        stickyEl.style.setProperty('display', 'none', 'important');
+                    }
+                }
+            }
+
+            // Guard against stuck/empty fullscreen modal overlays and inert lockouts
+            const overlays = document.querySelectorAll(
+                'body > div, .ReactModalPortal > div, [data-floating-ui-portal] > div, .ReactModal__Overlay, [class*="GenericModal__overlay"], [data-testid="modal-overlay"]'
+            );
+            for (const el of overlays) {
+                if (
+                    el.id === 'rms-titlebar-host' ||
+                    el.id === 'rms-fusion-host' ||
+                    el.id === 'rms-report-host' ||
+                    el.id === 'main' ||
+                    el.getAttribute('data-testid') === 'root' ||
+                    el.closest('#main-view')
+                ) continue;
+                const cs = getComputedStyle(el);
+                if (cs.position !== 'fixed' || cs.display === 'none') continue;
+                const r = el.getBoundingClientRect();
+                if (r.width < window.innerWidth * 0.8 || r.height < window.innerHeight * 0.8) continue;
+                const dialogs = el.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"]');
+                let hasVisibleDialog = false;
+                for (const d of dialogs) {
+                    const dcs = getComputedStyle(d);
+                    const dr = d.getBoundingClientRect();
+                    if (dcs.display !== 'none' && dcs.visibility !== 'hidden' && dr.width > 40 && dr.height > 40) {
+                        hasVisibleDialog = true;
+                        break;
+                    }
+                }
+                if (!hasVisibleDialog) {
+                    el.style.setProperty('display', 'none', 'important');
+                    el.style.setProperty('pointer-events', 'none', 'important');
+                }
+            }
+            let anyModalOpen = false;
+            for (const d of document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) {
+                const dcs = getComputedStyle(d);
+                const dr = d.getBoundingClientRect();
+                if (dcs.display !== 'none' && dcs.visibility !== 'hidden' && dr.width > 40 && dr.height > 40) {
+                    anyModalOpen = true;
+                    break;
+                }
+            }
+            if (!anyModalOpen) {
+                for (const rootEl of [document.body, document.getElementById('main'), document.querySelector('[data-testid="root"]')]) {
+                    if (rootEl && rootEl.hasAttribute('inert')) {
+                        rootEl.removeAttribute('inert');
+                    }
+                }
+                if (document.body && document.body.style.pointerEvents === 'none') {
+                    document.body.style.removeProperty('pointer-events');
                 }
             }
         }
@@ -1452,10 +1854,13 @@ pub const INIT_SCRIPT: &str = r##"
                 : 'Ad Shield Off • Click to enable';
             shieldBtn.title = shieldBtn.dataset.hoverInfo;
 
-            layoutBtn.classList.toggle('active-shield', state.redesign);
-            layoutBtn.classList.toggle('off', !state.redesign);
-            layoutStateLabel.textContent = state.redesign ? 'Fusion' : 'Classic';
-            layoutBtn.dataset.hoverInfo = state.redesign
+            const canFusion = state.platformOs === 'macos';
+            layoutBtn.style.display = canFusion ? '' : 'none';
+            layoutToggleBtn.style.display = canFusion ? 'flex' : 'none';
+            layoutBtn.classList.toggle('active-shield', state.redesign && canFusion);
+            layoutBtn.classList.toggle('off', !(state.redesign && canFusion));
+            layoutStateLabel.textContent = (state.redesign && canFusion) ? 'Fusion' : 'Classic';
+            layoutBtn.dataset.hoverInfo = (state.redesign && canFusion)
                 ? 'Switch to Classic Spotify UI'
                 : 'Switch to Fusion Redesign';
             layoutBtn.title = layoutBtn.dataset.hoverInfo;
@@ -1599,7 +2004,8 @@ pub const INIT_SCRIPT: &str = r##"
             if (typeof next.spotdlEnabled === 'boolean') state.spotdlEnabled = next.spotdlEnabled;
             if (typeof next.spotdlAvailable === 'boolean') state.spotdlAvailable = next.spotdlAvailable;
             if (typeof next.accountTier === 'string' && next.accountTier) state.accountTier = next.accountTier;
-            if (typeof next.redesign === 'boolean') state.redesign = next.redesign;
+            if (typeof next.redesign === 'boolean') state.redesign = next.redesign && state.platformOs === 'macos';
+            if (typeof next.nativeSettings === 'boolean') state.nativeSettings = next.nativeSettings;
             if (typeof next.platformOs === 'string' && next.platformOs) state.platformOs = next.platformOs;
             if (typeof next.toast === 'string' && next.toast) showToast(next.toast);
             applyUiMode();
@@ -1627,12 +2033,27 @@ pub const INIT_SCRIPT: &str = r##"
                         --f-glass: rgb(28 28 32 / 0.86);
                         --f-rule: rgb(255 255 255 / 0.085);
                         --f-rule-hi: rgb(255 255 255 / 0.16);
+                        --f-hover: rgb(255 255 255 / 0.08);
+                        --f-active: rgb(255 255 255 / 0.13);
                         --f-green: #1ed760;
                         --f-rust: #de722b;
                         --f-ink: oklch(0.96 0 0);
                         --f-dim: oklch(0.75 0 0);
                         --f-mute: oklch(0.55 0 0);
                         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+                    }
+                    @media (prefers-color-scheme: light) {
+                        :host-context(html[data-rms-os="macos"]) {
+                            --f-side: transparent;
+                            --f-glass: rgb(246 246 248 / 0.78);
+                            --f-rule: rgb(0 0 0 / 0.10);
+                            --f-rule-hi: rgb(0 0 0 / 0.18);
+                            --f-hover: rgb(0 0 0 / 0.06);
+                            --f-active: rgb(0 0 0 / 0.11);
+                            --f-ink: oklch(0.16 0 0);
+                            --f-dim: oklch(0.36 0 0);
+                            --f-mute: oklch(0.48 0 0);
+                        }
                     }
                     * { box-sizing: border-box; }
                     button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -1689,6 +2110,12 @@ pub const INIT_SCRIPT: &str = r##"
                         font-weight: 700;
                         color: oklch(0.84 0.02 44);
                         letter-spacing: -0.015em;
+                    }
+                    .sidebar[data-os="macos"] {
+                        background: transparent;
+                        backdrop-filter: blur(48px) saturate(1.8);
+                        -webkit-backdrop-filter: blur(48px) saturate(1.8);
+                        border-right: 0;
                     }
                     .sidebar[data-os="macos"] .side-drag {
                         height: 52px;
@@ -1990,6 +2417,14 @@ pub const INIT_SCRIPT: &str = r##"
                         font-size: 13.5px;
                         caret-color: var(--f-green);
                     }
+                    .search-wrap input::-webkit-search-cancel-button,
+                    .search-wrap input::-webkit-search-decoration,
+                    .search-wrap input::-webkit-search-results-button,
+                    .search-wrap input::-webkit-search-results-decoration {
+                        -webkit-appearance: none;
+                        appearance: none;
+                        display: none;
+                    }
                     .search-clear {
                         display: none;
                         width: 20px;
@@ -2067,6 +2502,7 @@ pub const INIT_SCRIPT: &str = r##"
                         color: var(--f-green);
                         font-variant-numeric: tabular-nums;
                     }
+                    :host([data-native-np="1"]) .sidebar,
                     :host([data-native-np="1"]) .player,
                     :host([data-native-np="1"]) .np-sheet {
                         display: none !important;
@@ -2284,7 +2720,7 @@ pub const INIT_SCRIPT: &str = r##"
                         overflow: hidden;
                     }
                     .lcd-scrub:hover .lcd-track {
-                        height: 4px;
+                        background: rgb(255 255 255 / 0.20);
                     }
                     .lcd-fill {
                         width: 0%;
@@ -2430,6 +2866,10 @@ pub const INIT_SCRIPT: &str = r##"
                                 <span>UI Layout</span>
                                 <span id="f-set-layout-lbl">Fusion</span>
                             </button>
+                            <button class="set-btn" id="f-set-settings-mode">
+                                <span>Settings Style</span>
+                                <span id="f-set-settings-mode-lbl">Legacy Web</span>
+                            </button>
                             <button class="set-btn" id="f-set-spotdl-tog">
                                 <span>spotdl Downloads</span>
                                 <span id="f-set-spotdl-lbl">Enabled</span>
@@ -2559,6 +2999,8 @@ pub const INIT_SCRIPT: &str = r##"
             const setVolMute = fShadow.getElementById('f-set-vol-mute');
             const setLayoutBtn = fShadow.getElementById('f-set-layout');
             const setLayoutLbl = fShadow.getElementById('f-set-layout-lbl');
+            const setSettingsModeBtn = fShadow.getElementById('f-set-settings-mode');
+            const setSettingsModeLbl = fShadow.getElementById('f-set-settings-mode-lbl');
             const setSpotdlTog = fShadow.getElementById('f-set-spotdl-tog');
             const setSpotdlLbl = fShadow.getElementById('f-set-spotdl-lbl');
             const bugBtn = fShadow.getElementById('f-bug-btn');
@@ -2704,38 +3146,40 @@ pub const INIT_SCRIPT: &str = r##"
             };
             window.__rmsOpenSearch = activateNativeSearch;
 
+            const handleSidebarNav = (nav) => {
+                if (nav === 'search') {
+                    activateNativeSearch();
+                    return;
+                }
+                state.searchMode = false;
+                applyUiMode();
+                if (nav === 'home') spaNavigate('/', '[data-testid="home-button"], a[href="/"]');
+                else if (nav === 'new') spaNavigate('/genre/0JQ5DAqbMKFz6FAsUtgAab');
+                else if (nav === 'recent') {
+                    const jumpLink = Array.from(document.querySelectorAll('a[data-testid="see-all-link"], a[href*="/section/"]')).find((a) => /jump back|recently/i.test(a.closest('section')?.textContent || ''));
+                    if (jumpLink) { jumpLink.click(); sidebar.classList.remove('open'); }
+                    else spaNavigate('/genre/recently-played');
+                }
+                else if (nav === 'artists') {
+                    if (!findLibraryItemClick(/^Artists$/i)) spaNavigate('/collection/artists');
+                }
+                else if (nav === 'albums') {
+                    if (!findLibraryItemClick(/^Albums$/i)) spaNavigate('/collection/albums');
+                }
+                else if (nav === 'liked') {
+                    if (!findLibraryItemClick(/^Liked Songs/i)) spaNavigate('/collection/tracks', 'a[href="/collection/tracks"]');
+                }
+                else if (nav === 'madeforyou') {
+                    const mfy = Array.from(document.querySelectorAll('a[data-testid="see-all-link"], a[href*="/section/"]')).find((a) => /made for you/i.test(a.closest('section')?.textContent || ''));
+                    if (mfy) { mfy.click(); sidebar.classList.remove('open'); }
+                    else spaNavigate('/genre/0JQ5DAt0tbjZptfcdMSKl3');
+                }
+                else if (nav === 'playlists') spaNavigate('/collection/playlists');
+            };
+            window.__rmsSidebarNav = handleSidebarNav;
+
             fShadow.querySelectorAll('[data-nav]').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    const nav = btn.dataset.nav;
-                    if (nav === 'search') {
-                        activateNativeSearch();
-                        return;
-                    }
-                    state.searchMode = false;
-                    applyUiMode();
-                    if (nav === 'home') spaNavigate('/', '[data-testid="home-button"], a[href="/"]');
-                    else if (nav === 'new') spaNavigate('/genre/0JQ5DAqbMKFz6FAsUtgAab');
-                    else if (nav === 'recent') {
-                        const jumpLink = Array.from(document.querySelectorAll('a[data-testid="see-all-link"], a[href*="/section/"]')).find((a) => /jump back|recently/i.test(a.closest('section')?.textContent || ''));
-                        if (jumpLink) { jumpLink.click(); sidebar.classList.remove('open'); }
-                        else spaNavigate('/genre/recently-played');
-                    }
-                    else if (nav === 'artists') {
-                        if (!findLibraryItemClick(/^Artists$/i)) spaNavigate('/collection/artists');
-                    }
-                    else if (nav === 'albums') {
-                        if (!findLibraryItemClick(/^Albums$/i)) spaNavigate('/collection/albums');
-                    }
-                    else if (nav === 'liked') {
-                        if (!findLibraryItemClick(/^Liked Songs/i)) spaNavigate('/collection/tracks', 'a[href="/collection/tracks"]');
-                    }
-                    else if (nav === 'madeforyou') {
-                        const mfy = Array.from(document.querySelectorAll('a[data-testid="see-all-link"], a[href*="/section/"]')).find((a) => /made for you/i.test(a.closest('section')?.textContent || ''));
-                        if (mfy) { mfy.click(); sidebar.classList.remove('open'); }
-                        else spaNavigate('/genre/0JQ5DAt0tbjZptfcdMSKl3');
-                    }
-                    else if (nav === 'playlists') spaNavigate('/collection/playlists');
-                });
+                btn.addEventListener('click', () => handleSidebarNav(btn.dataset.nav));
             });
 
             const syncSpotifyDomVolume = (volPct, muted) => {
@@ -2788,7 +3232,7 @@ pub const INIT_SCRIPT: &str = r##"
             settingsBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 fVolPop.classList.remove('open');
-                if (state.platformOs === 'macos') {
+                if (state.platformOs === 'macos' && state.nativeSettings) {
                     settingsPop.classList.remove('open');
                     settingsBtn.classList.remove('open');
                     window.ipc?.postMessage('ui:toggle_settings');
@@ -2797,6 +3241,16 @@ pub const INIT_SCRIPT: &str = r##"
                 const open = settingsPop.classList.toggle('open');
                 settingsBtn.classList.toggle('open', open);
             });
+            window.__rmsOpenWebSettings = () => {
+                if (document.documentElement?.dataset.rmsUi === 'fusion') {
+                    fVolPop.classList.remove('open');
+                    settingsPop.classList.add('open');
+                    settingsBtn.classList.add('open');
+                } else {
+                    const popEl = document.getElementById('rms-titlebar-host')?.shadowRoot?.getElementById('vol-pop');
+                    popEl?.classList.add('open');
+                }
+            };
             document.addEventListener('pointerdown', () => {
                 if (state.platformOs === 'macos') {
                     window.ipc?.postMessage('ui:dismiss_popovers');
@@ -2814,6 +3268,11 @@ pub const INIT_SCRIPT: &str = r##"
                 settingsPop.classList.remove('open');
                 settingsBtn.classList.remove('open');
                 window.ipc?.postMessage('layout:toggle');
+            });
+            setSettingsModeBtn.addEventListener('click', () => {
+                settingsPop.classList.remove('open');
+                settingsBtn.classList.remove('open');
+                window.ipc?.postMessage('settings_mode:toggle');
             });
             setSpotdlTog.addEventListener('click', () => window.ipc?.postMessage('spotdl:toggle'));
             setDlBtn.addEventListener('click', () => {
@@ -3000,6 +3459,18 @@ pub const INIT_SCRIPT: &str = r##"
             let lastPlSig = '';
             let lastArtSrc = '';
             let lastNativeNpSig = '';
+            let lastNativeSidebarSig = '';
+            let lastRightW = -1;
+            let latestParsedPls = [];
+            window.__rmsClickPlaylist = (idx) => {
+                const pl = latestParsedPls[idx];
+                if (pl) {
+                    state.searchMode = false;
+                    applyUiMode();
+                    pl.node.click();
+                    sidebar.classList.remove('open');
+                }
+            };
             window.__rmsSyncFusionShell = () => {
                 const active = document.documentElement?.dataset.rmsUi === 'fusion';
                 const useNativeNp = state.platformOs === 'macos';
@@ -3010,9 +3481,15 @@ pub const INIT_SCRIPT: &str = r##"
                 }
                 fusionHost.style.display = active ? 'block' : 'none';
                 if (!active) {
+                    document.documentElement?.style.removeProperty('--rms-right-w');
+                    lastNativeSidebarSig = '';
                     if (useNativeNp && lastNativeNpSig !== 'vis=0') {
                         lastNativeNpSig = 'vis=0';
                         window.ipc?.postMessage('np:vis=0');
+                    }
+                    if (useNativeNp && lastRightW !== 0) {
+                        lastRightW = 0;
+                        window.ipc?.postMessage('ui:right_sidebar=0');
                     }
                     return;
                 }
@@ -3023,6 +3500,11 @@ pub const INIT_SCRIPT: &str = r##"
                 searchWrap.classList.toggle('open', isSearchActive);
                 const rightPanel = document.querySelector('#main-view + div:not([data-rms-empty-right="1"])');
                 const rightW = rightPanel ? Math.round(rightPanel.getBoundingClientRect().width) : 0;
+                document.documentElement?.style.setProperty('--rms-right-w', `${rightW}px`);
+                if (useNativeNp && rightW !== lastRightW) {
+                    lastRightW = rightW;
+                    window.ipc?.postMessage(`ui:right_sidebar=${rightW}`);
+                }
                 searchWrap.style.right = `${rightW + 24}px`;
                 fShadow.querySelectorAll('[data-nav]').forEach((b) => {
                     const n = b.dataset.nav;
@@ -3039,6 +3521,8 @@ pub const INIT_SCRIPT: &str = r##"
                 });
 
                 // Sync user avatar & handle
+                let sidebarUserName = 'Sign In';
+                let sidebarUserAva = '';
                 const userEl = document.querySelector('[data-testid="user-widget-link"], [data-testid="user-widget-avatar"]');
                 if (userEl) {
                     const avaImg = userEl.querySelector('img') || document.querySelector('[data-testid="user-widget-avatar"] img, [data-testid="user-widget-link"] img');
@@ -3049,9 +3533,11 @@ pub const INIT_SCRIPT: &str = r##"
                         (userEl.textContent || '').trim() ||
                         'Account';
                     const name = rawName.replace(/^(Profile|Account)\s*[-–:]\s*/i, '').trim() || 'Account';
+                    sidebarUserName = name;
                     userName.textContent = name;
                     const imgSrc = avaImg ? (avaImg.currentSrc || avaImg.getAttribute('src') || '') : '';
                     if (imgSrc) {
+                        sidebarUserAva = imgSrc;
                         if (userAva.dataset.src !== imgSrc) {
                             userAva.dataset.src = imgSrc;
                             userAva.innerHTML = `<img src="${imgSrc}" alt="" />`;
@@ -3084,6 +3570,29 @@ pub const INIT_SCRIPT: &str = r##"
                     const artUrl = imgEl ? (imgEl.currentSrc || imgEl.getAttribute('src') || '') : '';
                     parsedPls.push({ title, artUrl, node: labelEl });
                     if (parsedPls.length >= 16) break;
+                }
+                latestParsedPls = parsedPls;
+                if (useNativeNp) {
+                    const cleanLine = (s) => String(s || '').replace(/[\r\n\t]+/g, ' ').trim();
+                    const activeNav = isSearchActive
+                        ? 'search'
+                        : (p === '/' ? 'home'
+                            : (p === '/collection/tracks' ? 'liked'
+                                : (p === '/collection/albums' ? 'albums'
+                                    : (p === '/collection/artists' ? 'artists'
+                                        : (p === '/collection/playlists' ? 'playlists' : '')))));
+                    const plLines = parsedPls.map((pl) => `pl=${cleanLine(pl.title)}\t${cleanLine(pl.artUrl)}`);
+                    const sidePayload = [
+                        `nav=${activeNav}`,
+                        `user=${cleanLine(sidebarUserName)}`,
+                        `ava=${cleanLine(sidebarUserAva)}`,
+                        `upd=${state.updateVersion ? '1' : '0'}`,
+                        ...plLines,
+                    ].join('\n');
+                    if (sidePayload !== lastNativeSidebarSig) {
+                        lastNativeSidebarSig = sidePayload;
+                        window.ipc?.postMessage(`sidebar:${sidePayload}`);
+                    }
                 }
                 const sig = parsedPls.map(x => `${x.title}::${x.artUrl}`).join('|');
                 if (sig !== lastPlSig) {
@@ -3256,6 +3765,8 @@ pub const INIT_SCRIPT: &str = r##"
                     ? 'Premium'
                     : (state.accountTier === 'free' ? 'Free' : 'Detecting');
                 setLayoutLbl.textContent = state.redesign ? 'Fusion' : 'Classic';
+                setSettingsModeBtn.style.display = state.platformOs === 'macos' ? 'flex' : 'none';
+                setSettingsModeLbl.textContent = state.nativeSettings ? 'Native macOS' : 'Legacy Web';
                 setSpotdlLbl.textContent = state.spotdlEnabled ? 'Enabled' : 'Disabled';
                 if (!state.spotdlEnabled) setSpotdlCard.classList.remove('open');
                 setDlBadge.textContent = state.spotdlEnabled
@@ -3485,6 +3996,9 @@ pub const INIT_SCRIPT: &str = r##"
             if (!document.getElementById('rms-titlebar-host')) {
                 mountTitlebar();
             }
+            if (!document.getElementById('rms-fusion-host')) {
+                mountFusionShell();
+            }
             for (const m of mutations) {
                 if (m.type === 'attributes' && m.target.tagName === 'IMG') {
                     optimizeImgElement(m.target);
@@ -3513,6 +4027,38 @@ pub const INIT_SCRIPT: &str = r##"
         });
 
         window.addEventListener('popstate', () => applyUiMode());
+
+        let vScrollTimer = null;
+        const lastScrollTop = new WeakMap();
+        const markVScroll = () => {
+            if (!document.documentElement) return;
+            document.documentElement.dataset.rmsVscroll = '1';
+            if (vScrollTimer) clearTimeout(vScrollTimer);
+            vScrollTimer = setTimeout(() => {
+                if (document.documentElement) {
+                    delete document.documentElement.dataset.rmsVscroll;
+                }
+            }, 900);
+        };
+        window.addEventListener('wheel', (e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && Math.abs(e.deltaY) > 0) {
+                markVScroll();
+            }
+        }, { capture: true, passive: true });
+        window.addEventListener('scroll', (e) => {
+            const el = e.target;
+            if (!el || el.nodeType !== 1) return;
+            const cur = el.scrollTop || 0;
+            if (lastScrollTop.has(el)) {
+                if (Math.abs(cur - lastScrollTop.get(el)) > 0) {
+                    markVScroll();
+                }
+            } else if (el.scrollHeight > el.clientHeight && cur > 0) {
+                markVScroll();
+            }
+            lastScrollTop.set(el, cur);
+        }, { capture: true, passive: true });
+
         setInterval(() => {
             if (!document.hidden && document.documentElement?.dataset.rmsUi === 'fusion') {
                 applyUiMode();
@@ -3527,6 +4073,7 @@ pub const INIT_SCRIPT: &str = r##"
     }
     injectStyle();
     applyUiMode();
+    mountTitlebar();
 })();
 "##;
 
@@ -3565,6 +4112,7 @@ pub fn build_sync_state_script(
     spotdl_available: bool,
     account_tier: &str,
     redesign_enabled: bool,
+    native_settings_enabled: bool,
 ) -> String {
     let upd = update_version.unwrap_or("");
     let upd_escaped = upd.replace('\\', "\\\\").replace('"', "\\\"");
@@ -3578,7 +4126,7 @@ pub fn build_sync_state_script(
         "linux"
     };
     format!(
-        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer},spotdlEnabled:{spotdl_enabled},spotdlAvailable:{spotdl_available},accountTier:\"{tier_escaped}\",redesign:{redesign_enabled},platformOs:\"{platform_os}\"}});"
+        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer},spotdlEnabled:{spotdl_enabled},spotdlAvailable:{spotdl_available},accountTier:\"{tier_escaped}\",redesign:{redesign_enabled},nativeSettings:{native_settings_enabled},platformOs:\"{platform_os}\"}});"
     )
 }
 
@@ -3799,9 +4347,9 @@ mod tests {
     fn builds_cosmetic_and_sync_scripts() {
         let css_script = build_cosmetic_css_script("[data-testid=\"ad\"] { display: none !important; }");
         assert!(css_script.contains("rustmyspotify-cosmetic-css"));
-        let sync = build_sync_state_script(true, 12, 80, false, true, Some("0.2.0"), true, true, "premium", true);
+        let sync = build_sync_state_script(true, 12, 80, false, true, Some("0.2.0"), true, true, "premium", true, true);
         assert!(sync.starts_with("window.__rmsSync?.({shield:true,blocked:12,volume:80,muted:false,maximized:true,updateVersion:\"0.2.0\",nativeMixer:"));
-        assert!(sync.contains("spotdlEnabled:true,spotdlAvailable:true,accountTier:\"premium\",redesign:true,platformOs:"));
+        assert!(sync.contains("spotdlEnabled:true,spotdlAvailable:true,accountTier:\"premium\",redesign:true,nativeSettings:true,platformOs:"));
         assert!(INIT_SCRIPT.contains("data-rms-ui=\"fusion\""));
         assert!(INIT_SCRIPT.contains("layout:toggle"));
     }

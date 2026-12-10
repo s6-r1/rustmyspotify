@@ -106,6 +106,7 @@ pub struct AppSettings {
     pub download_dir: Option<PathBuf>,
     pub spotdl_enabled: bool,
     pub redesign_enabled: bool,
+    pub native_settings_enabled: bool,
 }
 
 impl Default for AppSettings {
@@ -116,7 +117,8 @@ impl Default for AppSettings {
             app_muted: false,
             download_dir: None,
             spotdl_enabled: true,
-            redesign_enabled: true,
+            redesign_enabled: cfg!(target_os = "macos"),
+            native_settings_enabled: true,
         }
     }
 }
@@ -159,20 +161,26 @@ impl AppSettings {
                 }
                 "spotdl_enabled" => s.spotdl_enabled = val == "true" || val == "1",
                 "redesign_enabled" => s.redesign_enabled = val == "true" || val == "1",
+                "native_settings_enabled" => s.native_settings_enabled = val == "true" || val == "1",
                 _ => {}
             }
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            s.redesign_enabled = false;
         }
         s
     }
 
     fn serialize(&self) -> String {
         let mut out = format!(
-            "shield_enabled={}\napp_volume={}\napp_muted={}\nspotdl_enabled={}\nredesign_enabled={}\n",
+            "shield_enabled={}\napp_volume={}\napp_muted={}\nspotdl_enabled={}\nredesign_enabled={}\nnative_settings_enabled={}\n",
             self.shield_enabled,
             self.app_volume,
             self.app_muted,
             self.spotdl_enabled,
-            self.redesign_enabled
+            self.redesign_enabled,
+            self.native_settings_enabled
         );
         if let Some(dir) = &self.download_dir {
             out.push_str(&format!("download_dir={}\n", dir.display()));
@@ -237,6 +245,7 @@ mod tests {
             download_dir: Some(PathBuf::from("C:\\Music\\Spotify")),
             spotdl_enabled: false,
             redesign_enabled: false,
+            native_settings_enabled: false,
         };
         assert_eq!(AppSettings::parse(&original.serialize()), original);
 
@@ -245,6 +254,7 @@ mod tests {
         assert_eq!(clamped.app_volume, 100);
         assert!(!clamped.app_muted);
         assert!(clamped.spotdl_enabled);
-        assert!(clamped.redesign_enabled);
+        assert_eq!(clamped.redesign_enabled, cfg!(target_os = "macos"));
+        assert!(clamped.native_settings_enabled);
     }
 }

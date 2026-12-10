@@ -5,7 +5,7 @@
 # RustMySpotify
 
 **A lightweight, native desktop Spotify client built in Rust for Windows, macOS, and Linux.**  
-Zero Electron bloat. Fail-safe Brave ad blocking. 12-column Fusion UI. Windows Taskbar controls. Per-app audio mixer. Atomic GitHub updates.
+Zero Electron bloat. Fail-safe Brave ad blocking. macOS-exclusive Apple Liquid Glass Fusion UI. Windows Taskbar controls. Per-app audio mixer. Atomic GitHub updates.
 
 <p>
 <a href="https://github.com/yvs1n/rustmyspotify/releases/latest"><img src="https://img.shields.io/github/v/release/yvs1n/rustmyspotify?style=for-the-badge&color=B56B3B&label=RELEASE" alt="Latest Release"/></a> <a href="https://github.com/yvs1n/rustmyspotify/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/yvs1n/rustmyspotify/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI Status"/></a> <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-2024-A96136?style=for-the-badge&logo=rust&logoColor=white" alt="Built with Rust 2024"/></a> <img src="https://img.shields.io/badge/Platforms-Windows%20%E2%80%A2%20macOS%20%E2%80%A2%20Linux-1C1A19?style=for-the-badge" alt="Windows, macOS, and Linux"/> <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4D4D4D?style=for-the-badge" alt="MIT License"/></a>
@@ -23,8 +23,8 @@ Zero Electron bloat. Fail-safe Brave ad blocking. 12-column Fusion UI. Windows T
 
 ## Interface & Feature Showcase
 
-### 1. Fusion UI Home & 12-Column Responsive Grid
-RustMySpotify defaults to **Fusion UI**, reshaping `open.spotify.com` into a tight 12-column layout with real playlist covers in the left rail, clean category filters, Quick Picks, and a centered floating playback dock. You can toggle back to **Classic Spotify** at any time from the bottom-left footer.
+### 1. Fusion UI Home & Apple Liquid Glass *(macOS Exclusive)*
+Exclusive to **macOS**, **Fusion UI** features **Apple Liquid Glass** (`NSGlassEffectView`) native surfaces and reshapes `open.spotify.com` into a tight 12-column layout with real playlist covers in the left rail, clean category filters, Quick Picks, and a centered floating playback dock. You can toggle back to **Classic Spotify** at any time from Settings. Windows and Linux use the Classic Spotify UI.
 
 ### 2. Compact Monochrome Playlists, Albums & Liked Songs
 Entity pages keep metadata and playback controls cleanly aligned beside the album/playlist artwork—removing oversized gradient banners and wasted vertical whitespace so your tracklist starts immediately.

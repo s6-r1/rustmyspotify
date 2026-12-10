@@ -25,7 +25,9 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Theme as TaoTheme, WindowBuilder};
 #[cfg(target_os = "macos")]
 use tray_icon::menu::AboutMetadata;
-use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+#[cfg(target_os = "macos")]
+use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
+use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use wry::{
     NewWindowResponse, PageLoadEvent, PermissionKind, PermissionResponse, WebContext,
@@ -60,6 +62,8 @@ enum UserEvent {
     NativeBar(macos_glass::NativeBarAction),
     #[cfg(target_os = "macos")]
     ArtworkLoaded(String, Vec<u8>),
+    #[cfg(target_os = "macos")]
+    SidebarArtLoaded(String, Vec<u8>),
 }
 
 fn main() {
@@ -79,6 +83,10 @@ fn main() {
 
     let mut geometry = WindowGeometry::load(&geom_path);
     let mut settings = AppSettings::load(&app_cfg_path);
+    #[cfg(not(target_os = "macos"))]
+    {
+        settings.redesign_enabled = false;
+    }
 
     let adblock = Rc::new(RefCell::new(AdblockEngine::load_or_build(&data_dir)));
     let shield_enabled = Rc::new(Cell::new(settings.shield_enabled));
@@ -90,7 +98,7 @@ fn main() {
     event_loop_builder.with_theme(Some(TaoTheme::Dark));
     let event_loop = event_loop_builder.build();
     #[cfg(target_os = "macos")]
-    let _app_menu = init_macos_menu_bar();
+    let (_app_menu, app_settings_id) = init_macos_menu_bar();
 
     let tray_proxy = event_loop.create_proxy();
     TrayIconEvent::set_event_handler(Some(move |event| {
@@ -215,9 +223,11 @@ fn main() {
 
     #[cfg(target_os = "macos")]
     {
-        webview_builder = webview_builder.with_user_agent(
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Safari/605.1.15",
-        );
+        webview_builder = webview_builder
+            .with_transparent(true)
+            .with_user_agent(
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Safari/605.1.15",
+            );
     }
 
     #[cfg(target_os = "windows")]
@@ -258,9 +268,6 @@ fn main() {
                 let _ = np_proxy.send_event(UserEvent::NativeBar(action));
             },
         );
-        if let Some(ref b) = bar {
-            b.set_visible(settings.redesign_enabled);
-        }
         bar
     };
 
@@ -317,11 +324,6 @@ fn main() {
         true,
         None,
     );
-    let item_layout = MenuItem::new(
-        format_layout_menu_label(settings.redesign_enabled),
-        true,
-        None,
-    );
     let item_edit_filters = MenuItem::new("Edit Custom Filters...", true, None);
     let item_reload_filters = MenuItem::new("Reload Filters", true, None);
     let item_update = MenuItem::new(
@@ -342,7 +344,6 @@ fn main() {
         &vol_submenu,
         &PredefinedMenuItem::separator(),
         &item_shield,
-        &item_layout,
         &item_edit_filters,
         &item_reload_filters,
         &PredefinedMenuItem::separator(),
@@ -363,7 +364,6 @@ fn main() {
     let vol_25_id = item_vol_25.id().clone();
     let vol_10_id = item_vol_10.id().clone();
     let shield_id = item_shield.id().clone();
-    let layout_id = item_layout.id().clone();
     let edit_filters_id = item_edit_filters.id().clone();
     let reload_filters_id = item_reload_filters.id().clone();
     let update_id = item_update.id().clone();
@@ -400,6 +400,8 @@ fn main() {
     let mut spotdl_available = platform::is_spotdl_installed();
     let mut account_tier = String::from("unknown");
     let mut manual_shield_override = false;
+    #[cfg(target_os = "macos")]
+    let mut webview_ready = false;
     let update_proxy = event_loop.create_proxy();
 
     spawn_update_check(update_proxy.clone(), true);
@@ -472,8 +474,22 @@ fn main() {
                 }
                 UserEvent::PageFinished(url) => {
                     if url.starts_with("chrome-error://") {
+                        #[cfg(target_os = "macos")]
+                        {
+                            webview_ready = false;
+                            if let Some(ref b) = native_np_bar {
+                                b.set_visible(false);
+                            }
+                        }
                         let _ = webview.load_html(scripts::OFFLINE_HTML);
                         return;
+                    }
+                    #[cfg(target_os = "macos")]
+                    {
+                        webview_ready = !url.starts_with("data:") && !url.starts_with("about:");
+                        if let Some(ref b) = native_np_bar {
+                            b.set_visible(webview_ready && settings.redesign_enabled);
+                        }
                     }
                     *current_url.borrow_mut() = url.clone();
                     if shield_enabled.get() {
@@ -534,6 +550,13 @@ fn main() {
                 }
                 UserEvent::IpcMessage(msg) => {
                     if msg == "retry" {
+                        #[cfg(target_os = "macos")]
+                        {
+                            webview_ready = false;
+                            if let Some(ref b) = native_np_bar {
+                                b.set_visible(false);
+                            }
+                        }
                         let _ = webview.load_url(scripts::SPOTIFY_URL);
                     } else if msg == "ui:ready" {
                         spotdl_available = platform::is_spotdl_installed();
@@ -548,30 +571,38 @@ fn main() {
                             &account_tier,
                         );
                     } else if msg == "layout:toggle" {
-                        settings.redesign_enabled = !settings.redesign_enabled;
-                        settings.save(&app_cfg_path);
                         #[cfg(target_os = "macos")]
-                        if let Some(ref b) = native_np_bar {
-                            b.set_visible(settings.redesign_enabled);
+                        {
+                            settings.redesign_enabled = !settings.redesign_enabled;
+                            settings.save(&app_cfg_path);
+                            if let Some(ref b) = native_np_bar {
+                                b.set_visible(webview_ready && settings.redesign_enabled);
+                            }
+                            sync_webview_state(
+                                &webview,
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                &settings,
+                                window.is_maximized(),
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                                spotdl_available,
+                                &account_tier,
+                            );
+                            let _ = webview.evaluate_script(&scripts::build_toast_script(
+                                if settings.redesign_enabled {
+                                    "Fusion UI enabled"
+                                } else {
+                                    "Default Spotify UI restored"
+                                },
+                            ));
                         }
-                        item_layout.set_text(format_layout_menu_label(settings.redesign_enabled));
-                        sync_webview_state(
-                            &webview,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &settings,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
-                        let _ = webview.evaluate_script(&scripts::build_toast_script(
-                            if settings.redesign_enabled {
-                                "Fusion UI enabled"
-                            } else {
-                                "Default Spotify UI restored"
-                            },
-                        ));
+                        #[cfg(not(target_os = "macos"))]
+                        {
+                            settings.redesign_enabled = false;
+                            let _ = webview.evaluate_script(&scripts::build_toast_script(
+                                "Fusion UI is exclusive to macOS",
+                            ));
+                        }
                     } else if msg == "update:apply" {
                         if let Some(ref update) = staged_update
                             && updater::apply_staged_update(&update.staged_path, true)
@@ -859,24 +890,71 @@ fn main() {
                         }
                     } else if msg == "ui:toggle_settings" {
                         #[cfg(target_os = "macos")]
+                        if settings.native_settings_enabled {
+                            if let Some(ref b) = native_np_bar {
+                                b.sync_settings(
+                                    shield_enabled.get(),
+                                    blocked_count.get(),
+                                    settings.redesign_enabled,
+                                    settings.spotdl_enabled,
+                                    settings.native_settings_enabled,
+                                    &account_tier,
+                                    staged_update.as_ref().map(|u| u.version.as_str()),
+                                );
+                                b.toggle_settings_panel();
+                            }
+                        } else {
+                            let _ = webview.evaluate_script("window.__rmsOpenWebSettings?.();");
+                        }
+                    } else if msg == "settings_mode:toggle" {
+                        settings.native_settings_enabled = !settings.native_settings_enabled;
+                        settings.save(&app_cfg_path);
+                        #[cfg(target_os = "macos")]
                         if let Some(ref b) = native_np_bar {
                             b.sync_settings(
                                 shield_enabled.get(),
                                 blocked_count.get(),
                                 settings.redesign_enabled,
                                 settings.spotdl_enabled,
+                                settings.native_settings_enabled,
                                 &account_tier,
                                 staged_update.as_ref().map(|u| u.version.as_str()),
                             );
-                            b.toggle_settings_panel();
                         }
+                        sync_webview_state(
+                            &webview,
+                            shield_enabled.get(),
+                            blocked_count.get(),
+                            &settings,
+                            window.is_maximized(),
+                            staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
+                        );
+                        #[cfg(target_os = "macos")]
+                        if settings.native_settings_enabled {
+                            if let Some(ref b) = native_np_bar {
+                                b.set_settings_open(true);
+                            }
+                        } else {
+                            let _ = webview.evaluate_script("window.__rmsOpenWebSettings?.();");
+                        }
+                    } else if let Some(rw_str) = msg.strip_prefix("ui:right_sidebar=") {
+                        #[cfg(target_os = "macos")]
+                        if let Some(ref b) = native_np_bar
+                            && let Ok(rw) = rw_str.trim().parse::<f64>()
+                        {
+                            b.set_right_sidebar_width(rw);
+                        }
+                        #[cfg(not(target_os = "macos"))]
+                        let _ = rw_str;
                     } else if let Some(toast_msg) = msg.strip_prefix("toast:") {
                         let _ = webview.evaluate_script(&scripts::build_toast_script(toast_msg));
                     } else if let Some(np_payload) = msg.strip_prefix("np:") {
                         #[cfg(target_os = "macos")]
                         if let Some(ref b) = native_np_bar {
                             let mut parsed = macos_glass::parse_now_playing_ipc(np_payload);
-                            parsed.visible = parsed.visible && settings.redesign_enabled;
+                            parsed.visible = parsed.visible && webview_ready && settings.redesign_enabled;
                             if let Some(art_url) = b.sync_playback(&parsed) {
                                 let art_proxy = update_proxy.clone();
                                 std::thread::spawn(move || {
@@ -888,12 +966,33 @@ fn main() {
                         }
                         #[cfg(not(target_os = "macos"))]
                         let _ = np_payload;
+                    } else if let Some(sb_payload) = msg.strip_prefix("sidebar:") {
+                        #[cfg(target_os = "macos")]
+                        if let Some(ref b) = native_np_bar {
+                            let parsed = macos_glass::parse_sidebar_ipc(sb_payload);
+                            for art_url in b.sync_sidebar(&parsed) {
+                                let art_proxy = update_proxy.clone();
+                                std::thread::spawn(move || {
+                                    if let Some(bytes) = macos_glass::fetch_https_bytes(&art_url) {
+                                        let _ = art_proxy.send_event(UserEvent::SidebarArtLoaded(art_url, bytes));
+                                    }
+                                });
+                            }
+                        }
+                        #[cfg(not(target_os = "macos"))]
+                        let _ = sb_payload;
                     }
                 }
                 #[cfg(target_os = "macos")]
                 UserEvent::ArtworkLoaded(url, bytes) => {
                     if let Some(ref b) = native_np_bar {
                         b.set_artwork_bytes(&url, &bytes);
+                    }
+                }
+                #[cfg(target_os = "macos")]
+                UserEvent::SidebarArtLoaded(url, bytes) => {
+                    if let Some(ref b) = native_np_bar {
+                        b.set_sidebar_art_bytes(&url, &bytes);
                     }
                 }
                 #[cfg(target_os = "macos")]
@@ -946,6 +1045,7 @@ fn main() {
                                 blocked_count.get(),
                                 settings.redesign_enabled,
                                 settings.spotdl_enabled,
+                                settings.native_settings_enabled,
                                 &account_tier,
                                 staged_update.as_ref().map(|u| u.version.as_str()),
                             );
@@ -955,17 +1055,17 @@ fn main() {
                         settings.redesign_enabled = !settings.redesign_enabled;
                         settings.save(&app_cfg_path);
                         if let Some(ref b) = native_np_bar {
-                            b.set_visible(settings.redesign_enabled);
+                            b.set_visible(webview_ready && settings.redesign_enabled);
                             b.sync_settings(
                                 shield_enabled.get(),
                                 blocked_count.get(),
                                 settings.redesign_enabled,
                                 settings.spotdl_enabled,
+                                settings.native_settings_enabled,
                                 &account_tier,
                                 staged_update.as_ref().map(|u| u.version.as_str()),
                             );
                         }
-                        item_layout.set_text(format_layout_menu_label(settings.redesign_enabled));
                         sync_webview_state(
                             &webview,
                             shield_enabled.get(),
@@ -987,6 +1087,7 @@ fn main() {
                                 blocked_count.get(),
                                 settings.redesign_enabled,
                                 settings.spotdl_enabled,
+                                settings.native_settings_enabled,
                                 &account_tier,
                                 staged_update.as_ref().map(|u| u.version.as_str()),
                             );
@@ -1001,6 +1102,34 @@ fn main() {
                             spotdl_available,
                             &account_tier,
                         );
+                    }
+                    macos_glass::NativeBarAction::ToggleNativeSettings => {
+                        settings.native_settings_enabled = !settings.native_settings_enabled;
+                        settings.save(&app_cfg_path);
+                        if let Some(ref b) = native_np_bar {
+                            b.sync_settings(
+                                shield_enabled.get(),
+                                blocked_count.get(),
+                                settings.redesign_enabled,
+                                settings.spotdl_enabled,
+                                settings.native_settings_enabled,
+                                &account_tier,
+                                staged_update.as_ref().map(|u| u.version.as_str()),
+                            );
+                        }
+                        sync_webview_state(
+                            &webview,
+                            shield_enabled.get(),
+                            blocked_count.get(),
+                            &settings,
+                            window.is_maximized(),
+                            staged_update.as_ref().map(|u| u.version.as_str()),
+                            spotdl_available,
+                            &account_tier,
+                        );
+                        if !settings.native_settings_enabled {
+                            let _ = webview.evaluate_script("window.__rmsOpenWebSettings?.();");
+                        }
                     }
                     macos_glass::NativeBarAction::DownloadCurrent => {
                         let _ = webview.evaluate_script("window.__rmsTriggerDownload?.();");
@@ -1084,6 +1213,40 @@ fn main() {
                             spotdl_available,
                             &account_tier,
                         );
+                    }
+                    macos_glass::NativeBarAction::SidebarNav(nav) => {
+                        let _ = webview.evaluate_script(&format!(
+                            "window.__rmsSidebarNav?.({:?});",
+                            nav
+                        ));
+                    }
+                    macos_glass::NativeBarAction::SidebarPlaylist(idx) => {
+                        let _ = webview.evaluate_script(&format!(
+                            "window.__rmsClickPlaylist?.({idx});"
+                        ));
+                    }
+                    macos_glass::NativeBarAction::SidebarUser => {
+                        let _ = webview.evaluate_script(
+                            "document.querySelector('[data-testid=\"user-widget-link\"]')?.click();",
+                        );
+                    }
+                    macos_glass::NativeBarAction::SidebarSettings => {
+                        if settings.native_settings_enabled {
+                            if let Some(ref b) = native_np_bar {
+                                b.sync_settings(
+                                    shield_enabled.get(),
+                                    blocked_count.get(),
+                                    settings.redesign_enabled,
+                                    settings.spotdl_enabled,
+                                    settings.native_settings_enabled,
+                                    &account_tier,
+                                    staged_update.as_ref().map(|u| u.version.as_str()),
+                                );
+                                b.toggle_settings_panel();
+                            }
+                        } else {
+                            let _ = webview.evaluate_script("window.__rmsOpenWebSettings?.();");
+                        }
                     }
                 },
                 UserEvent::Taskbar(cmd) => match cmd {
@@ -1169,6 +1332,31 @@ fn main() {
                 }
                 UserEvent::TrayMenu(menu_event) => {
                     let id = menu_event.id();
+                    #[cfg(target_os = "macos")]
+                    if *id == app_settings_id {
+                        if is_hidden {
+                            window.set_visible(true);
+                            is_hidden = false;
+                        }
+                        window.set_focus();
+                        if settings.native_settings_enabled {
+                            if let Some(ref b) = native_np_bar {
+                                b.sync_settings(
+                                    shield_enabled.get(),
+                                    blocked_count.get(),
+                                    settings.redesign_enabled,
+                                    settings.spotdl_enabled,
+                                    settings.native_settings_enabled,
+                                    &account_tier,
+                                    staged_update.as_ref().map(|u| u.version.as_str()),
+                                );
+                                b.set_settings_open(true);
+                            }
+                        } else {
+                            let _ = webview.evaluate_script("window.__rmsOpenWebSettings?.();");
+                        }
+                        return;
+                    }
                     if *id == toggle_id {
                         toggle_window_visibility(&window, &webview, &mut is_hidden);
                     } else if *id == play_pause_id {
@@ -1245,20 +1433,6 @@ fn main() {
                             &account_tier,
                             next,
                         );
-                    } else if *id == layout_id {
-                        settings.redesign_enabled = !settings.redesign_enabled;
-                        settings.save(&app_cfg_path);
-                        item_layout.set_text(format_layout_menu_label(settings.redesign_enabled));
-                        sync_webview_state(
-                            &webview,
-                            shield_enabled.get(),
-                            blocked_count.get(),
-                            &settings,
-                            window.is_maximized(),
-                            staged_update.as_ref().map(|u| u.version.as_str()),
-                            spotdl_available,
-                            &account_tier,
-                        );
                     } else if *id == feedback_id {
                         platform::open_external_url(FEEDBACK_ISSUE_URL);
                     } else if *id == edit_filters_id {
@@ -1289,6 +1463,13 @@ fn main() {
                             spawn_update_check(update_proxy.clone(), false);
                         }
                     } else if *id == reload_id {
+                        #[cfg(target_os = "macos")]
+                        {
+                            webview_ready = false;
+                            if let Some(ref b) = native_np_bar {
+                                b.set_visible(false);
+                            }
+                        }
                         let _ = webview.load_url(scripts::SPOTIFY_URL);
                     } else if *id == quit_id {
                         save_state_and_exit(
@@ -1363,8 +1544,15 @@ fn save_state_and_exit(
 }
 
 #[cfg(target_os = "macos")]
-fn init_macos_menu_bar() -> Menu {
+fn init_macos_menu_bar() -> (Menu, MenuId) {
     let menu_bar = Menu::new();
+
+    let item_app_settings = MenuItem::new(
+        "Settings...",
+        true,
+        Some(Accelerator::new(Modifiers::META, Code::Comma)),
+    );
+    let app_settings_id = item_app_settings.id().clone();
 
     let app_menu = Submenu::new("RustMySpotify", true);
     let _ = app_menu.append_items(&[
@@ -1376,6 +1564,8 @@ fn init_macos_menu_bar() -> Menu {
                 ..Default::default()
             }),
         ),
+        &PredefinedMenuItem::separator(),
+        &item_app_settings,
         &PredefinedMenuItem::separator(),
         &PredefinedMenuItem::services(None),
         &PredefinedMenuItem::separator(),
@@ -1410,7 +1600,7 @@ fn init_macos_menu_bar() -> Menu {
 
     let _ = menu_bar.append_items(&[&app_menu, &edit_menu, &view_menu, &window_menu]);
     menu_bar.init_for_nsapp();
-    menu_bar
+    (menu_bar, app_settings_id)
 }
 
 #[cfg(target_os = "windows")]
@@ -1606,7 +1796,8 @@ fn sync_webview_state(
         settings.spotdl_enabled,
         spotdl_available,
         account_tier,
-        settings.redesign_enabled,
+        cfg!(target_os = "macos") && settings.redesign_enabled,
+        settings.native_settings_enabled,
     ));
 }
 
@@ -1652,14 +1843,6 @@ fn apply_and_sync_volume(
         spotdl_available,
         account_tier,
     );
-}
-
-fn format_layout_menu_label(enabled: bool) -> String {
-    if enabled {
-        "UI Layout: Fusion (Redesigned)".to_string()
-    } else {
-        "UI Layout: Default Spotify".to_string()
-    }
 }
 
 fn format_shield_menu_label(enabled: bool, blocked: u64) -> String {
