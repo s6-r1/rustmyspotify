@@ -249,12 +249,17 @@ mod tests {
         };
         assert_eq!(AppSettings::parse(&original.serialize()), original);
 
-        let clamped = AppSettings::parse("shield_enabled=1\napp_volume=250\napp_muted=false\nredesign_enabled=false\n");
+        let clamped = AppSettings::parse("shield_enabled=1\napp_volume=250\napp_muted=false\n");
         assert!(clamped.shield_enabled);
         assert_eq!(clamped.app_volume, 100);
         assert!(!clamped.app_muted);
         assert!(clamped.spotdl_enabled);
         assert_eq!(clamped.redesign_enabled, cfg!(target_os = "macos"));
         assert!(clamped.native_settings_enabled);
+        assert!(!AppSettings::parse("redesign_enabled=false\n").redesign_enabled);
+        assert_eq!(
+            AppSettings::parse("redesign_enabled=true\n").redesign_enabled,
+            cfg!(target_os = "macos")
+        );
     }
 }
