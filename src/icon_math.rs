@@ -55,67 +55,6 @@ pub fn generate_app_icon_rgba(size: u32) -> Vec<u8> {
     rgba
 }
 
-/// Generates a monochrome black-and-clear supersampled RGBA template icon for
-/// the macOS menu bar (`NSImage.isTemplate = true`), including crisp circular
-/// dot cutouts in the patina zones so the menu bar icon shows distinct black dots.
-#[allow(dead_code)]
-pub fn generate_macos_template_icon_rgba(size: u32) -> Vec<u8> {
-    let mut rgba = vec![0u8; (size * size * 4) as usize];
-    let subsamples = 4u32;
-    let inv_sub_sq = 1.0 / ((subsamples * subsamples) as f32);
-
-    for py in 0..size {
-        for px in 0..size {
-            let mut hits = 0.0f32;
-
-            for sy in 0..subsamples {
-                for sx in 0..subsamples {
-                    let u = ((px as f32) + (sx as f32 + 0.5) / (subsamples as f32)) / (size as f32);
-                    let v = ((py as f32) + (sy as f32 + 0.5) / (subsamples as f32)) / (size as f32);
-                    let x = (u * 2.0 - 1.0) / 0.90;
-                    let y = (v * 2.0 - 1.0) / 0.90;
-                    let dist = (x * x + y * y).sqrt();
-
-                    if dist <= 0.92 && !is_in_sound_wave(x, y) && !is_in_menu_bar_dot(x, y) {
-                        hits += 1.0;
-                    }
-                }
-            }
-
-            let alpha = hits * inv_sub_sq;
-            if alpha > 0.0 {
-                let idx = ((py * size + px) * 4) as usize;
-                rgba[idx] = 0;
-                rgba[idx + 1] = 0;
-                rgba[idx + 2] = 0;
-                rgba[idx + 3] = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
-            }
-        }
-    }
-
-    rgba
-}
-
-#[allow(dead_code)]
-fn is_in_menu_bar_dot(x: f32, y: f32) -> bool {
-    const DOTS: [(f32, f32, f32); 6] = [
-        (-0.62, -0.34, 0.095),
-        (-0.44, -0.58, 0.075),
-        (-0.74, -0.08, 0.068),
-        (0.58, 0.42, 0.095),
-        (0.38, 0.64, 0.075),
-        (0.72, 0.16, 0.068),
-    ];
-    for (cx, cy, r) in DOTS {
-        let dx = x - cx;
-        let dy = y - cy;
-        if dx * dx + dy * dy <= r * r {
-            return true;
-        }
-    }
-    false
-}
-
 fn sample_rusted_spotify_surface(x: f32, y: f32, dist: f32) -> (f32, f32, f32) {
     // Radial obsidian metal disc matching logo-rusted.svg (#322b28 highlight -> #161313)
     let hl_dist = ((x + 0.30).powi(2) + (y + 0.44).powi(2)).sqrt();

@@ -1,0 +1,84 @@
+html {
+    background-color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+}
+
+body {
+    background-color: #000000 !important;
+    position: fixed !important;
+    top: 38px !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: calc(100vh - 38px) !important;
+    height: calc(100dvh - 38px) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: auto !important;
+    overscroll-behavior: none !important;
+}
+
+body > #main,
+body > .Root,
+body > [data-testid="root"],
+.Root__top-container {
+    height: 100% !important;
+    min-height: 100% !important;
+    max-height: 100% !important;
+}
+
+html[data-rms-os="macos"] body {
+    top: 52px !important;
+    height: calc(100vh - 52px) !important;
+    height: calc(100dvh - 52px) !important;
+}
+
+html[data-rms-separate-bar="1"] body {
+    top: 0 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+}
+
+a[href="/download"],
+a[href^="https://www.spotify.com/download"],
+a[href*="open.spotify.com/download"],
+[data-testid="install-app-button"] {
+    display: none !important;
+}
+
+html:not([data-rms-tier="premium"]) [data-testid="upgrade-button"],
+html:not([data-rms-tier="premium"]) [data-testid="explore-premium-button"],
+html:not([data-rms-tier="premium"]) a[href*="/premium"],
+html:not([data-rms-tier="premium"]) button[aria-label*="Explore Premium" i],
+html:not([data-rms-tier="premium"]) button[title*="Explore Premium" i],
+html:not([data-rms-tier="premium"]) [data-rms-hide-upgrade="1"] {
+    display: none !important;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.36); }
+
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="menuitem"]:focus-visible,
+[tabindex="0"]:focus-visible,
+[data-testid="tracklist-row"]:focus-visible,
+[data-testid="tracklist-row"]:focus-within {
+    outline: 2px solid #1ed760 !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 4px rgb(30 215 96 / 0.18) !important;
+}
+
+[data-testid="tracklist-row"]:focus-visible {
+    background: rgb(255 255 255 / 0.09) !important;
+}

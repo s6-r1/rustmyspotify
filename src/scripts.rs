@@ -1,3 +1,5 @@
+use crate::shortcuts;
+
 pub const SPOTIFY_URL: &str = "https://open.spotify.com";
 
 pub const JS_PLAY_PAUSE: &str =
@@ -4076,6 +4078,38 @@ pub const INIT_SCRIPT: &str = r##"
     mountTitlebar();
 })();
 "##;
+/// Standalone 38px custom top bar HTML for the bounded Windows & Linux child WebView.
+pub const TITLEBAR_HTML: &str = include_str!("assets/titlebar.html");
+
+const SPOTIFY_CLEAN_CSS: &str = include_str!("assets/spotify_clean.css");
+const SPOTIFY_BRIDGE_JS: &str = include_str!("assets/spotify_bridge.js");
+
+fn quote_js_string(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len() + 16);
+    out.push('"');
+    for ch in raw.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '<' => out.push_str("\\u003C"),
+            _ => out.push(ch),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Composes the page initialization script by injecting Rust-owned constants
+/// (sanitized stylesheet + shortcut table rendered from `crate::shortcuts`) into the small DOM bridge.
+pub fn build_init_script() -> String {
+    let css_lit = quote_js_string(SPOTIFY_CLEAN_CSS);
+    let shortcuts_lit = quote_js_string(&shortcuts::render_help_grid_html());
+    format!(
+        "window.__RMS_CLEAN_CSS = {css_lit};\nwindow.__RMS_SHORTCUTS_HTML = {shortcuts_lit};\n{SPOTIFY_BRIDGE_JS}"
+    )
+}
 
 pub fn build_cosmetic_css_script(css: &str) -> String {
     let escaped = css
@@ -4125,15 +4159,14 @@ pub fn build_sync_state_script(
     } else {
         "linux"
     };
+    let app_version = env!("CARGO_PKG_VERSION");
     format!(
-        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer},spotdlEnabled:{spotdl_enabled},spotdlAvailable:{spotdl_available},accountTier:\"{tier_escaped}\",redesign:{redesign_enabled},nativeSettings:{native_settings_enabled},platformOs:\"{platform_os}\"}});"
+        "window.__rmsSync?.({{shield:{shield},blocked:{blocked},volume:{volume},muted:{muted},maximized:{maximized},updateVersion:\"{upd_escaped}\",nativeMixer:{native_mixer},spotdlEnabled:{spotdl_enabled},spotdlAvailable:{spotdl_available},accountTier:\"{tier_escaped}\",redesign:{redesign_enabled},nativeSettings:{native_settings_enabled},platformOs:\"{platform_os}\",appVersion:\"{app_version}\"}});"
     )
 }
 
 pub fn build_toast_script(message: &str) -> String {
-    let escaped = message
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"");
+    let escaped = message.replace('\\', "\\\\").replace('"', "\\\"");
     format!("window.__rmsSync?.({{toast:\"{escaped}\"}});")
 }
 
@@ -4146,66 +4179,26 @@ pub const OFFLINE_HTML: &str = r#"<!DOCTYPE html>
 <style>
   * { box-sizing: border-box; user-select: none; }
   html, body {
-    margin: 0;
-    height: 100%;
-    background: oklch(0.11 0 0);
-    color: oklch(0.96 0 0);
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #121212; color: #f4f4f6;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    display: grid;
-    place-items: center;
+    display: flex; align-items: center; justify-content: center; text-align: center;
   }
-  .card {
-    text-align: center;
-    padding: 40px 44px;
-    border-radius: 16px;
-    background: oklch(0.17 0.005 260);
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
-    max-width: 380px;
-  }
-  .dot {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: #1ed760;
-    margin: 0 auto 20px;
-    display: grid;
-    place-items: center;
-    color: #000;
-    font-weight: 800;
-    font-size: 22px;
-  }
-  h1 {
-    margin: 0 0 8px;
-    font-size: 20px;
-    font-weight: 700;
-  }
-  p {
-    margin: 0 0 24px;
-    font-size: 14px;
-    color: oklch(0.72 0 0);
-    line-height: 1.5;
-  }
+  .box { max-width: 360px; padding: 32px; border-radius: 16px; background: #1c1c1e; border: 1px solid #2c2c2e; }
+  h1 { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
+  p { margin: 0 0 24px; font-size: 14px; color: #a0a0a6; line-height: 1.5; }
   button {
-    border: 0;
-    border-radius: 999px;
-    background: #1ed760;
-    color: #000;
-    font-weight: 700;
-    font-size: 14px;
-    padding: 12px 28px;
-    cursor: pointer;
-    transition: transform 0.12s ease, filter 0.12s ease;
+    border: 0; padding: 11px 28px; border-radius: 999px;
+    background: #1ed760; color: #121212; font-weight: 700; font-size: 14px; cursor: pointer;
   }
-  button:hover { filter: brightness(1.06); transform: scale(1.02); }
-  button:active { transform: scale(0.98); }
+  button:hover { background: #2ce06e; }
 </style>
 </head>
 <body>
-  <div class="card">
-    <div class="dot">!</div>
-    <h1>Unable to reach Spotify</h1>
-    <p>Check your internet connection and try reconnecting.</p>
-    <button onclick="window.ipc.postMessage('retry')">Retry Connection</button>
+  <div class="box">
+    <h1>Spotify couldn't connect</h1>
+    <p>Check your internet connection or firewall settings and try again.</p>
+    <button onclick="window.ipc && window.ipc.postMessage('retry')">Retry</button>
   </div>
 </body>
 </html>"#;
@@ -4213,12 +4206,9 @@ pub const OFFLINE_HTML: &str = r#"<!DOCTYPE html>
 fn extract_scheme_and_host(url: &str) -> Option<(&str, &str)> {
     let trimmed = url.trim();
     let (scheme, rest) = trimmed.split_once("://")?;
-    let host_port = rest.split(['/', '?', '#']).next()?;
-    let host = host_port
-        .rsplit_once('@')
-        .map(|(_, h)| h)
-        .unwrap_or(host_port);
-    let host = host.split(':').next()?;
+    let authority = rest.split(&['/', '?', '#'][..]).next()?;
+    let host_port = authority.rsplit_once('@').map(|(_, h)| h).unwrap_or(authority);
+    let host = host_port.split(':').next()?;
     Some((scheme, host))
 }
 
@@ -4239,7 +4229,7 @@ pub fn is_google_recaptcha_url(url: &str) -> bool {
     if host_matches(host, "recaptcha.net") || host_matches(host, "recaptcha.google.com") {
         return true;
     }
-    if host_matches(host, "google.com") {
+    if host.eq_ignore_ascii_case("google.com") || host.eq_ignore_ascii_case("www.google.com") {
         if let Some((_, rest)) = trimmed.split_once("://")
             && let Some((_, path)) = rest.split_once('/')
         {
@@ -4258,18 +4248,15 @@ pub fn is_allowed_in_app_url(url: &str) -> bool {
     {
         return true;
     }
-
     if is_google_recaptcha_url(trimmed) {
         return true;
     }
-
     let Some((scheme, host)) = extract_scheme_and_host(trimmed) else {
         return false;
     };
     if !scheme.eq_ignore_ascii_case("https") {
         return false;
     }
-
     const ALLOWED_DOMAINS: &[&str] = &[
         "spotify.com",
         "scdn.co",
@@ -4278,7 +4265,6 @@ pub fn is_allowed_in_app_url(url: &str) -> bool {
         "accounts.youtube.com",
         "apis.google.com",
         "oauth2.googleapis.com",
-        "googleusercontent.com",
         "appleid.apple.com",
         "facebook.com",
         "challenges.cloudflare.com",
@@ -4286,7 +4272,6 @@ pub fn is_allowed_in_app_url(url: &str) -> bool {
         "recaptcha.google.com",
         "gstatic.com",
     ];
-
     ALLOWED_DOMAINS
         .iter()
         .any(|domain| host_matches(host, domain))
@@ -4299,16 +4284,13 @@ pub fn is_auth_popup_url(url: &str) -> bool {
     if !scheme.eq_ignore_ascii_case("https") {
         return false;
     }
-
     const AUTH_DOMAINS: &[&str] = &[
         "accounts.spotify.com",
         "login.spotify.com",
         "accounts.google.com",
-        "accounts.youtube.com",
         "appleid.apple.com",
         "facebook.com",
     ];
-
     AUTH_DOMAINS.iter().any(|domain| host_matches(host, domain))
 }
 
@@ -4331,6 +4313,8 @@ mod tests {
     #[test]
     fn redirects_external_urls() {
         assert!(!is_allowed_in_app_url("https://www.wikipedia.org/"));
+        assert!(!is_allowed_in_app_url("https://lh3.googleusercontent.com/avatar"));
+        assert!(!is_google_recaptcha_url("https://evil.google.com/recaptcha/api2"));
         assert!(!is_allowed_in_app_url("http://open.spotify.com/"));
         assert!(!is_allowed_in_app_url("https://evil-spotify.com/"));
         assert!(!is_allowed_in_app_url("javascript:alert(1)"));
@@ -4344,13 +4328,20 @@ mod tests {
     }
 
     #[test]
-    fn builds_cosmetic_and_sync_scripts() {
+    fn builds_clean_init_and_sync_scripts() {
         let css_script = build_cosmetic_css_script("[data-testid=\"ad\"] { display: none !important; }");
         assert!(css_script.contains("rustmyspotify-cosmetic-css"));
-        let sync = build_sync_state_script(true, 12, 80, false, true, Some("0.2.0"), true, true, "premium", true, true);
-        assert!(sync.starts_with("window.__rmsSync?.({shield:true,blocked:12,volume:80,muted:false,maximized:true,updateVersion:\"0.2.0\",nativeMixer:"));
+        let sync = build_sync_state_script(true, 12, 80, false, true, Some("0.3.0"), true, true, "premium", true, true);
+        assert!(sync.starts_with("window.__rmsSync?.({shield:true,blocked:12,volume:80,muted:false,maximized:true,updateVersion:\"0.3.0\",nativeMixer:"));
         assert!(sync.contains("spotdlEnabled:true,spotdlAvailable:true,accountTier:\"premium\",redesign:true,nativeSettings:true,platformOs:"));
         assert!(INIT_SCRIPT.contains("data-rms-ui=\"fusion\""));
         assert!(INIT_SCRIPT.contains("layout:toggle"));
+        let init = build_init_script();
+        assert!(init.contains("replaceClassicSpotifyLogo"));
+        assert!(init.contains("data-rms-tier=\"premium\"") || init.contains("data-rms-tier=\\\"premium\\\""));
+        assert!(init.contains("window.__rmsPlayPause"));
+        assert!(init.contains("window.__rmsFocusRegion"));
+        assert!(TITLEBAR_HTML.contains("bar:ready"));
+        assert!(TITLEBAR_HTML.contains("nav:focus_spotify"));
     }
 }

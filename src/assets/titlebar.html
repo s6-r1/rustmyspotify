@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RustMySpotify</title>
+<style>
+  :root {
+    --rms-bg: #0c0c0e;
+    --rms-text: oklch(0.95 0 0);
+    --rms-muted: oklch(0.68 0 0);
+    --rms-green: #1ed760;
+    --rms-rust: #de722b;
+  }
+  * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 38px; overflow: hidden;
+    background: var(--rms-bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .titlebar {
+    height: 38px; width: 100%;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--rms-bg);
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+    padding-left: 12px; position: relative;
+  }
+  .drag-zone {
+    flex: 1; min-width: 0; height: 100%;
+    display: flex; align-items: center; gap: 9px;
+    cursor: default; overflow: hidden;
+  }
+  .brand-icon { width: 19px; height: 19px; flex-shrink: 0; }
+  .app-title {
+    font-size: 12.5px; font-weight: 600; color: var(--rms-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .toast {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0.96);
+    padding: 3px 11px; border-radius: 999px;
+    background: oklch(0.20 0.008 260 / 0.96);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+    font-size: 11px; font-weight: 600; color: var(--rms-green);
+    opacity: 0; pointer-events: none;
+    transition: opacity 150ms ease, transform 150ms ease;
+    white-space: nowrap; z-index: 10;
+  }
+  .toast.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .right { display: flex; align-items: center; height: 100%; flex-shrink: 0; }
+  .tools { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; }
+  .pill {
+    position: relative; appearance: none; border: 0;
+    background: rgb(255 255 255 / 0.06);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.11);
+    color: var(--rms-text);
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 24px; border-radius: 999px; cursor: default;
+    font-size: 11px; font-weight: 600;
+    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  }
+  .pill:hover { background: rgb(255 255 255 / 0.14); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22); }
+  .pill:focus-visible, .win-btn:focus-visible { outline: 2px solid var(--rms-green); outline-offset: 2px; }
+  .pill.active-shield { color: var(--rms-green); box-shadow: 0 0 0 1px rgb(30 215 96 / 0.28); }
+  .pill.off { color: var(--rms-muted); opacity: 0.65; }
+  .pill.ready-dl { color: var(--rms-rust); box-shadow: 0 0 0 1px rgb(222 114 43 / 0.35); }
+  .pill.ready-dl:hover { background: rgb(222 114 43 / 0.18); }
+  .pill.dim { color: var(--rms-muted); }
+  .pill.disabled-dl { display: none; }
+  .pill.update-pill {
+    display: none; width: auto; padding: 0 10px; gap: 5px;
+    background: rgb(30 215 96 / 0.16); color: var(--rms-green);
+  }
+  .pill.update-pill.visible { display: inline-flex; }
+  .pill svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .divider { width: 1px; height: 16px; background: rgb(255 255 255 / 0.12); }
+  .win-controls { display: inline-flex; align-items: stretch; height: 100%; }
+  .win-btn {
+    appearance: none; border: 0; background: transparent;
+    color: oklch(0.86 0 0); width: 44px; height: 100%;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: default; transition: background-color 120ms ease, color 120ms ease;
+  }
+  .win-btn:hover { background: rgb(255 255 255 / 0.10); color: #ffffff; }
+  .win-btn.close:hover { background: #c42b1c; color: #ffffff; }
+  .win-btn svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; }
+</style>
+</head>
+<body>
+  <div class="titlebar" id="titlebar">
+    <div class="drag-zone" id="drag-zone">
+      <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <defs>
+          <radialGradient id="bar-rust-grad" cx="34%" cy="28%" r="76%">
+            <stop offset="0%" stop-color="#2c2624"/>
+            <stop offset="56%" stop-color="#1b1817"/>
+            <stop offset="86%" stop-color="#6e3e22"/>
+            <stop offset="100%" stop-color="#3a2013"/>
+          </radialGradient>
+          <linearGradient id="bar-rim-grad" x1="15%" y1="12%" x2="85%" y2="88%">
+            <stop offset="0%" stop-color="#d18752" stop-opacity="0.82"/>
+            <stop offset="55%" stop-color="#a96136" stop-opacity="0.38"/>
+            <stop offset="100%" stop-color="#6e3e22" stop-opacity="0.88"/>
+          </linearGradient>
+        </defs>
+        <circle cx="12" cy="12" r="10.8" fill="url(#bar-rust-grad)" stroke="url(#bar-rim-grad)" stroke-width="0.9"/>
+        <path d="M2.6 9.3c1.8-2.7 4.4-4 6.9-3-2 1.3-3.5 3.6-4.5 6.5-.9-.8-1.9-2-2.4-3.5z" fill="#a96136" opacity="0.48"/>
+        <path d="M16.1 18.6c2.1-1.3 3.7-3.5 4.2-5.8-1.7 1.8-3.6 2.7-6.3 3.3.7 1 1.3 1.8 2.1 2.5z" fill="#d18752" opacity="0.42"/>
+        <path d="M6.8 9.2c3.5-1.1 7.6-.8 10.6.9M7.6 12.6c2.9-.8 6.2-.6 8.7.8M8.4 15.8c2.3-.6 4.9-.4 6.9.6"
+              stroke="#ece0d6" stroke-width="1.85" stroke-linecap="round" fill="none"/>
+      </svg>
+      <span class="app-title" id="app-title">RustMySpotify</span>
+    </div>
+    <span class="toast" id="toast"></span>
+    <div class="right">
+      <div class="tools">
+        <button class="pill update-pill" id="upd-btn" title="New version downloaded — click to restart &amp; update">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          <span id="upd-label">Update</span>
+        </button>
+        <button class="pill dim" id="dl-btn" title="Download song / playlist / album with spotdl">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>
+        </button>
+        <button class="pill active-shield" id="shield-btn" title="Ad Shield On" aria-label="Toggle Brave Ad Shield">
+          <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </button>
+        <button class="pill" id="vol-btn" title="App Volume &amp; Settings" aria-label="App Volume &amp; Settings">
+          <svg id="vol-icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        </button>
+      </div>
+      <div class="divider"></div>
+      <div class="win-controls">
+        <button class="win-btn" id="min-btn" title="Minimize" aria-label="Minimize">
+          <svg viewBox="0 0 12 12"><line x1="1" y1="6" x2="11" y2="6"/></svg>
+        </button>
+        <button class="win-btn" id="max-btn" title="Maximize" aria-label="Maximize">
+          <svg id="max-icon" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1"/></svg>
+        </button>
+        <button class="win-btn close" id="close-btn" title="Close" aria-label="Close">
+          <svg viewBox="0 0 12 12"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+<script>
+(() => {
+  const titlebar = document.getElementById('titlebar');
+  const dragZone = document.getElementById('drag-zone');
+  const appTitle = document.getElementById('app-title');
+  const toast = document.getElementById('toast');
+  const updBtn = document.getElementById('upd-btn');
+  const updLabel = document.getElementById('upd-label');
+  const dlBtn = document.getElementById('dl-btn');
+  const shieldBtn = document.getElementById('shield-btn');
+  const volBtn = document.getElementById('vol-btn');
+  const volIcon = document.getElementById('vol-icon');
+  const minBtn = document.getElementById('min-btn');
+  const maxBtn = document.getElementById('max-btn');
+  const maxIcon = document.getElementById('max-icon');
+  const closeBtn = document.getElementById('close-btn');
+
+  const st = {
+    shield: true, blocked: 0, volume: 100, muted: false, maximized: false,
+    updateVersion: '', spotdlEnabled: true, spotdlAvailable: true,
+    platformOs: navigator.userAgent.toLowerCase().includes('linux') ? 'linux' : 'windows',
+    canDownload: false
+  };
+
+  let toastTimer = null;
+  const showToast = (msg) => {
+    toast.textContent = msg;
+    toast.classList.add('visible');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), 2500);
+  };
+
+  const render = () => {
+    titlebar.dataset.os = st.platformOs;
+    const hasDl = st.spotdlEnabled && st.canDownload;
+    dlBtn.classList.toggle('ready-dl', hasDl);
+    dlBtn.classList.toggle('dim', st.spotdlEnabled && !hasDl);
+    dlBtn.classList.toggle('disabled-dl', !st.spotdlEnabled);
+    dlBtn.title = st.spotdlEnabled
+      ? (st.spotdlAvailable ? 'Download song / playlist / album with spotdl' : 'spotdl not found in PATH — click to set up or disable')
+      : 'Downloads disabled (re-enable in settings)';
+
+    if (st.updateVersion) {
+      updBtn.classList.add('visible');
+      updLabel.textContent = `Update v${st.updateVersion}`;
+    } else {
+      updBtn.classList.remove('visible');
+    }
+
+    shieldBtn.classList.toggle('active-shield', st.shield);
+    shieldBtn.classList.toggle('off', !st.shield);
+    shieldBtn.title = st.shield ? `Ad Shield On • ${st.blocked} blocked` : 'Ad Shield Off • Click to enable';
+
+    volBtn.classList.toggle('off', st.muted || st.volume === 0);
+    volBtn.title = `${st.muted ? 'Audio Muted' : `App Volume: ${st.volume}%`} (Click for mixer & settings, scroll to adjust)`;
+    volIcon.innerHTML = st.muted || st.volume === 0
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
+
+    maxBtn.title = st.maximized ? 'Restore' : 'Maximize';
+    maxIcon.innerHTML = st.maximized
+      ? '<rect x="1.5" y="3.5" width="7" height="7" rx="0.8"/><path d="M3.5 3.5V2a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-.5.5H8.5"/>'
+      : '<rect x="1.5" y="1.5" width="9" height="9" rx="1"/>';
+  };
+
+  dragZone.addEventListener('mousedown', (e) => { if (e.button === 0 && e.detail === 1) window.ipc?.postMessage('win:drag'); });
+  dragZone.addEventListener('dblclick', (e) => { if (e.button === 0) window.ipc?.postMessage('win:maximize'); });
+  minBtn.addEventListener('click', () => window.ipc?.postMessage('win:minimize'));
+  maxBtn.addEventListener('click', () => window.ipc?.postMessage('win:maximize'));
+  closeBtn.addEventListener('click', () => window.ipc?.postMessage('win:close'));
+  updBtn.addEventListener('click', (e) => { e.stopPropagation(); window.ipc?.postMessage('update:apply'); });
+  dlBtn.addEventListener('click', (e) => { e.stopPropagation(); window.ipc?.postMessage('bar:dl_click'); });
+  shieldBtn.addEventListener('click', (e) => { e.stopPropagation(); window.ipc?.postMessage('shield:toggle'); });
+  volBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.ipc?.postMessage(e.shiftKey ? 'mute:toggle' : 'bar:toggle_vol');
+  });
+  volBtn.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    window.ipc?.postMessage(`volume_delta:${e.deltaY < 0 ? 5 : -5}`);
+  }, { passive: false });
+
+  window.__rmsSync = (next) => {
+    if (typeof next.shield === 'boolean') st.shield = next.shield;
+    if (typeof next.blocked === 'number') st.blocked = next.blocked;
+    if (typeof next.volume === 'number') st.volume = next.volume;
+    if (typeof next.muted === 'boolean') st.muted = next.muted;
+    if (typeof next.maximized === 'boolean') st.maximized = next.maximized;
+    if (typeof next.updateVersion === 'string') st.updateVersion = next.updateVersion;
+    if (typeof next.spotdlEnabled === 'boolean') st.spotdlEnabled = next.spotdlEnabled;
+    if (typeof next.spotdlAvailable === 'boolean') st.spotdlAvailable = next.spotdlAvailable;
+    if (typeof next.platformOs === 'string' && next.platformOs) st.platformOs = next.platformOs;
+    if (typeof next.canDownload === 'boolean') st.canDownload = next.canDownload;
+    if (typeof next.toast === 'string' && next.toast) showToast(next.toast);
+    render();
+  };
+  window.__rmsBarTitle = (t) => { appTitle.textContent = t && t.trim() ? t.trim() : 'RustMySpotify'; };
+
+  const barButtons = () => [updBtn, dlBtn, shieldBtn, volBtn, minBtn, maxBtn, closeBtn].filter((el) => {
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden';
+  });
+  window.__rmsFocusBar = (atEnd) => {
+    const btns = barButtons();
+    (atEnd ? btns[btns.length - 1] : btns[0])?.focus();
+  };
+
+  document.addEventListener('keydown', (e) => {
+    const key = e.key, lower = key.toLowerCase();
+    const btns = barButtons(), idx = btns.indexOf(document.activeElement);
+    if (key === 'Tab') {
+      if ((!e.shiftKey && idx === btns.length - 1) || (e.shiftKey && idx <= 0)) {
+        e.preventDefault(); window.ipc?.postMessage('nav:focus_spotify'); return;
+      }
+    } else if ((key === 'ArrowRight' || key === 'ArrowLeft' || key === 'Home' || key === 'End') && idx !== -1 && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      if (key === 'Home') btns[0]?.focus();
+      else if (key === 'End') btns[btns.length - 1]?.focus();
+      else btns[(idx + (key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length]?.focus();
+      return;
+    } else if (key === 'Escape' || key === 'F6') {
+      e.preventDefault(); window.ipc?.postMessage('nav:focus_spotify'); return;
+    }
+    if (e.altKey && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+      e.preventDefault(); window.ipc?.postMessage(key === 'ArrowLeft' ? 'nav:back' : 'nav:forward'); return;
+    }
+    const map = {
+      ' ': 'kbd:play_pause', k: 'kbd:play_pause', n: 'kbd:next', '>': 'kbd:next',
+      p: 'kbd:prev', '<': 'kbd:prev', j: 'kbd:seek_back', '[': 'kbd:seek_back',
+      l: 'kbd:seek_fwd', ']': 'kbd:seek_fwd', m: 'mute:toggle', b: 'shield:toggle',
+      '+': 'volume_delta:5', '=': 'volume_delta:5', '-': 'volume_delta:-5', '_': 'volume_delta:-5'
+    };
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && map[lower || key]) {
+      e.preventDefault(); window.ipc?.postMessage(map[lower] || map[key]);
+    } else if ((key === '/' && !e.shiftKey) || ((e.ctrlKey || e.metaKey) && (lower === 'f' || lower === 'k'))) {
+      e.preventDefault(); window.ipc?.postMessage('kbd:search');
+    } else if (key === '?' || (e.ctrlKey && key === '/')) {
+      e.preventDefault(); window.ipc?.postMessage('kbd:help');
+    } else if ((e.ctrlKey || e.metaKey) && key === 'ArrowRight') {
+      e.preventDefault(); window.ipc?.postMessage('kbd:next');
+    } else if ((e.ctrlKey || e.metaKey) && key === 'ArrowLeft') {
+      e.preventDefault(); window.ipc?.postMessage('kbd:prev');
+    } else if ((e.shiftKey || e.ctrlKey) && key === 'ArrowUp') {
+      e.preventDefault(); window.ipc?.postMessage('volume_delta:5');
+    } else if ((e.shiftKey || e.ctrlKey) && key === 'ArrowDown') {
+      e.preventDefault(); window.ipc?.postMessage('volume_delta:-5');
+    }
+  });
+  render();
+  window.ipc?.postMessage('bar:ready');
+})();
+</script>
+</body>
+</html>

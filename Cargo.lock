@@ -1857,9 +1857,10 @@ dependencies = [
 
 [[package]]
 name = "rustmyspotify"
-version = "0.2.7"
+version = "0.3.0"
 dependencies = [
  "adblock",
+ "gtk",
  "tao",
  "tray-icon",
  "webview2-com",
