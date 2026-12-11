@@ -233,7 +233,9 @@ mod tests {
     #[test]
     fn builds_valid_github_issue_urls() {
         let bug = build_github_issue_url(FeedbackKind::Bug, "windows", "0.3.0", "free", true, true);
-        assert!(bug.starts_with("https://github.com/yvs1n/rustmyspotify/issues/new?template=bug_report.yml"));
+        assert!(bug.starts_with(
+            "https://github.com/yvs1n/rustmyspotify/issues/new?template=bug_report.yml"
+        ));
         assert!(bug.contains("Ctrl%2BV"));
 
         let feat = build_github_issue_url(
@@ -244,6 +246,8 @@ mod tests {
             false,
             false,
         );
-        assert!(feat.starts_with("https://github.com/yvs1n/rustmyspotify/issues/new?template=feature_request.yml"));
+        assert!(feat.starts_with(
+            "https://github.com/yvs1n/rustmyspotify/issues/new?template=feature_request.yml"
+        ));
     }
 }

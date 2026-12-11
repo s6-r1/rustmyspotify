@@ -8,6 +8,7 @@ mod ipc;
 mod macos_glass;
 mod platform;
 mod scripts;
+mod sha256;
 mod shortcuts;
 mod state;
 mod updater;
@@ -15,15 +16,14 @@ mod updater;
 use adblock_engine::{AdblockEngine, BlockAction, custom_filters_path};
 use platform::{TaskbarCommand, TaskbarMediaBar};
 use state::{AppSettings, WindowGeometry};
-use updater::StagedUpdate;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 #[cfg(not(target_os = "macos"))]
 use tao::dpi::LogicalPosition;
-use tao::dpi::{LogicalSize, PhysicalPosition};
 #[cfg(not(target_os = "macos"))]
 use tao::dpi::PhysicalSize;
+use tao::dpi::{LogicalSize, PhysicalPosition};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Theme as TaoTheme, WindowBuilder};
@@ -33,6 +33,7 @@ use tray_icon::menu::AboutMetadata;
 use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use updater::StagedUpdate;
 #[cfg(not(target_os = "macos"))]
 use wry::Rect;
 use wry::{
@@ -73,8 +74,11 @@ fn titlebar_bounds(logical_w: u32) -> Rect {
 fn spotify_bounds(logical_w: u32, logical_h: u32) -> Rect {
     Rect {
         position: LogicalPosition::new(0, TITLEBAR_HEIGHT as i32).into(),
-        size: LogicalSize::new(logical_w.max(1), logical_h.saturating_sub(TITLEBAR_HEIGHT).max(1))
-            .into(),
+        size: LogicalSize::new(
+            logical_w.max(1),
+            logical_h.saturating_sub(TITLEBAR_HEIGHT).max(1),
+        )
+        .into(),
     }
 }
 
@@ -420,7 +424,7 @@ fn main() {
     let item_vol_25 = MenuItem::new("25%", true, None);
     let item_vol_10 = MenuItem::new("10%", true, None);
     let vol_submenu = Submenu::with_items(
-        &format_volume_menu_label(settings.app_volume, settings.app_muted),
+        format_volume_menu_label(settings.app_volume, settings.app_muted),
         true,
         &[
             &item_vol_mute,
@@ -1935,9 +1939,8 @@ fn install_webview2_adblocker(
         let blocked_status = HSTRING::from("Blocked");
         let blocked_headers = HSTRING::from("Access-Control-Allow-Origin: *\r\n");
         let ok_status = HSTRING::from("OK");
-        let json_headers = HSTRING::from(
-            "Content-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\n",
-        );
+        let json_headers =
+            HSTRING::from("Content-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\n");
         let mut token = 0i64;
 
         let _ = icore.add_WebResourceRequested(
@@ -1979,18 +1982,24 @@ fn install_webview2_adblocker(
                     BlockAction::Allow => {}
                     BlockAction::EmptyJson => {
                         let stream = windows::Win32::UI::Shell::SHCreateMemStream(Some(b"{}"));
-                        if let Ok(resp) =
-                            env.CreateWebResourceResponse(stream.as_ref(), 200, &ok_status, &json_headers)
-                        {
+                        if let Ok(resp) = env.CreateWebResourceResponse(
+                            stream.as_ref(),
+                            200,
+                            &ok_status,
+                            &json_headers,
+                        ) {
                             let _ = args.SetResponse(&resp);
                         }
                         blocked_count.set(blocked_count.get().saturating_add(1));
                         let _ = proxy.send_event(UserEvent::BlockedIncremented);
                     }
                     BlockAction::Deny => {
-                        if let Ok(resp) =
-                            env.CreateWebResourceResponse(None, 403, &blocked_status, &blocked_headers)
-                        {
+                        if let Ok(resp) = env.CreateWebResourceResponse(
+                            None,
+                            403,
+                            &blocked_status,
+                            &blocked_headers,
+                        ) {
                             let _ = args.SetResponse(&resp);
                         }
                         blocked_count.set(blocked_count.get().saturating_add(1));

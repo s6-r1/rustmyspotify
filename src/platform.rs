@@ -47,7 +47,7 @@ mod imp {
     };
     use windows::Win32::UI::Shell::{
         FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog,
-        IShellItem, ITaskbarList3, SHChangeNotify, SHCNE_UPDATEITEM, SHCNF_PATHW,
+        IShellItem, ITaskbarList3, SHCNE_UPDATEITEM, SHCNF_PATHW, SHChangeNotify,
         SHCreateItemFromParsingName, SIGDN_FILESYSPATH, SetCurrentProcessExplicitAppUserModelID,
         ShellExecuteW, THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_ENABLED, THBN_CLICKED, THUMBBUTTON,
         TaskbarList,
@@ -97,7 +97,7 @@ mod imp {
         let mut bgra = Vec::with_capacity(pixel_count * 4);
         let mut and_mask = vec![0u8; pixel_count.div_ceil(8)];
 
-        for (i, px) in rgba.chunks_exact(4).enumerate() {
+        for (i, px) in rgba.as_chunks::<4>().0.iter().enumerate() {
             bgra.push(px[2]); // B
             bgra.push(px[1]); // G
             bgra.push(px[0]); // R
@@ -170,7 +170,9 @@ mod imp {
             return;
         };
         let exe_str = exe.to_string_lossy();
-        let subkey = to_wide("Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache");
+        let subkey = to_wide(
+            "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        );
         let friendly = to_wide(&format!("{exe_str}.FriendlyAppName"));
         let company = to_wide(&format!("{exe_str}.ApplicationCompany"));
         let exe_wide = to_wide(&exe_str);
@@ -217,7 +219,11 @@ mod imp {
             set_prop_str(&store, &PKEY_APPUSERMODEL_ID, APP_USER_MODEL_ID);
             if let Ok(exe) = std::env::current_exe() {
                 let exe_str = exe.to_string_lossy();
-                set_prop_str(&store, &PKEY_APPUSERMODEL_RELAUNCH_COMMAND, &format!("\"{exe_str}\""));
+                set_prop_str(
+                    &store,
+                    &PKEY_APPUSERMODEL_RELAUNCH_COMMAND,
+                    &format!("\"{exe_str}\""),
+                );
                 set_prop_str(
                     &store,
                     &PKEY_APPUSERMODEL_RELAUNCH_ICON_RESOURCE,
@@ -243,12 +249,22 @@ mod imp {
         // Apply crisp native small (24px) & large (64px) window HICONs directly
         if let Some(small) = create_hicon_from_rgba(&crate::icon::generate_rgba(24), 24) {
             unsafe {
-                let _ = SendMessageW(hwnd, WM_SETICON, Some(WPARAM(ICON_SMALL as usize)), Some(LPARAM(small.0 as isize)));
+                let _ = SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    Some(WPARAM(ICON_SMALL as usize)),
+                    Some(LPARAM(small.0 as isize)),
+                );
             }
         }
         if let Some(big) = create_hicon_from_rgba(&crate::icon::generate_rgba(64), 64) {
             unsafe {
-                let _ = SendMessageW(hwnd, WM_SETICON, Some(WPARAM(ICON_BIG as usize)), Some(LPARAM(big.0 as isize)));
+                let _ = SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    Some(WPARAM(ICON_BIG as usize)),
+                    Some(LPARAM(big.0 as isize)),
+                );
             }
         }
     }
@@ -496,9 +512,13 @@ mod imp {
         let msg_name = to_wide("TaskbarButtonCreated");
         unsafe {
             let taskbar_created_msg = RegisterWindowMessageW(PCWSTR(msg_name.as_ptr()));
-            let prev = SetWindowLongPtrW(hwnd, GWLP_WNDPROC, subclass_wndproc as *const () as isize);
+            let prev =
+                SetWindowLongPtrW(hwnd, GWLP_WNDPROC, subclass_wndproc as *const () as isize);
             let prev_wndproc: WNDPROC = if prev != 0 {
-                Some(std::mem::transmute::<isize, unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT>(prev))
+                Some(std::mem::transmute::<
+                    isize,
+                    unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+                >(prev))
             } else {
                 None
             };
@@ -541,14 +561,10 @@ mod imp {
                 create_hicon_from_rgba(&generate_media_glyph_rgba(MediaGlyph::Pause, 32), 32)?;
             let icon_next =
                 create_hicon_from_rgba(&generate_media_glyph_rgba(MediaGlyph::Next, 32), 32)?;
-            let icon_vol_down = create_hicon_from_rgba(
-                &generate_media_glyph_rgba(MediaGlyph::VolumeDown, 32),
-                32,
-            )?;
-            let icon_vol_mute = create_hicon_from_rgba(
-                &generate_media_glyph_rgba(MediaGlyph::VolumeMute, 32),
-                32,
-            )?;
+            let icon_vol_down =
+                create_hicon_from_rgba(&generate_media_glyph_rgba(MediaGlyph::VolumeDown, 32), 32)?;
+            let icon_vol_mute =
+                create_hicon_from_rgba(&generate_media_glyph_rgba(MediaGlyph::VolumeMute, 32), 32)?;
             let icon_vol_unmuted = create_hicon_from_rgba(
                 &generate_media_glyph_rgba(MediaGlyph::VolumeUnmuted, 32),
                 32,
@@ -750,11 +766,9 @@ mod imp {
         let level = (f32::from(volume_percent.min(100))) / 100.0;
 
         unsafe {
-            let Ok(enumerator) = CoCreateInstance::<_, IMMDeviceEnumerator>(
-                &MMDeviceEnumerator,
-                None,
-                CLSCTX_ALL,
-            ) else {
+            let Ok(enumerator) =
+                CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
+            else {
                 return false;
             };
             let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia) else {
@@ -784,12 +798,11 @@ mod imp {
                 if !pids.contains(&session_pid) {
                     continue;
                 }
-                if let Ok(simple_vol) = control.cast::<ISimpleAudioVolume>() {
-                    if simple_vol.SetMasterVolume(level, std::ptr::null()).is_ok()
-                        && simple_vol.SetMute(muted, std::ptr::null()).is_ok()
-                    {
-                        applied = true;
-                    }
+                if let Ok(simple_vol) = control.cast::<ISimpleAudioVolume>()
+                    && simple_vol.SetMasterVolume(level, std::ptr::null()).is_ok()
+                    && simple_vol.SetMute(muted, std::ptr::null()).is_ok()
+                {
+                    applied = true;
                 }
             }
 
@@ -802,7 +815,7 @@ mod imp {
 mod imp {
     use super::TaskbarCommand;
     #[cfg(not(target_os = "windows"))]
-use std::path::Path;
+    use std::path::Path;
 
     pub struct SingleInstanceGuard;
     pub struct TaskbarMediaBar;
@@ -873,14 +886,20 @@ use std::path::Path;
 
             let ns_string_cls = objc_getClass(c"NSString".as_ptr());
             let sel_str_utf8 = sel_registerName(c"stringWithUTF8String:".as_ptr());
-            let toolbar_id =
-                msg_str_utf8(ns_string_cls, sel_str_utf8, c"RustMySpotifyToolbar".as_ptr());
+            let toolbar_id = msg_str_utf8(
+                ns_string_cls,
+                sel_str_utf8,
+                c"RustMySpotifyToolbar".as_ptr(),
+            );
 
             let ns_toolbar_cls = objc_getClass(c"NSToolbar".as_ptr());
             let sel_alloc = sel_registerName(c"alloc".as_ptr());
             let sel_init_id = sel_registerName(c"initWithIdentifier:".as_ptr());
-            let toolbar =
-                msg_init_str(msg_alloc(ns_toolbar_cls, sel_alloc), sel_init_id, toolbar_id);
+            let toolbar = msg_init_str(
+                msg_alloc(ns_toolbar_cls, sel_alloc),
+                sel_init_id,
+                toolbar_id,
+            );
 
             if !toolbar.is_null() {
                 let sel_responds = sel_registerName(c"respondsToSelector:".as_ptr());
@@ -913,7 +932,10 @@ use std::path::Path;
         let _ = std::process::Command::new("xdg-open").arg(url).spawn();
     }
 
-    pub fn capture_window_screenshot_to_clipboard(_hwnd_raw: isize, out_path: &std::path::Path) -> bool {
+    pub fn capture_window_screenshot_to_clipboard(
+        _hwnd_raw: isize,
+        out_path: &std::path::Path,
+    ) -> bool {
         if let Some(parent) = out_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
@@ -933,7 +955,14 @@ use std::path::Path;
                 .is_ok_and(|s| s.success());
             if ok {
                 let _ = std::process::Command::new("xclip")
-                    .args(["-selection", "clipboard", "-t", "image/png", "-i", &out_path.to_string_lossy()])
+                    .args([
+                        "-selection",
+                        "clipboard",
+                        "-t",
+                        "image/png",
+                        "-i",
+                        &out_path.to_string_lossy(),
+                    ])
                     .spawn();
             }
             return ok;
@@ -1037,7 +1066,10 @@ use std::path::Path;
                 ("x-terminal-emulator", vec!["-e", "sh", "-c", &shell_cmd]),
                 ("gnome-terminal", vec!["--", "sh", "-c", &shell_cmd]),
                 ("konsole", vec!["-e", "sh", "-c", &shell_cmd]),
-                ("xfce4-terminal", vec!["-e", &format!("sh -c \"{shell_cmd}\"")]),
+                (
+                    "xfce4-terminal",
+                    vec!["-e", &format!("sh -c \"{shell_cmd}\"")],
+                ),
                 ("kitty", vec!["sh", "-c", &shell_cmd]),
                 ("alacritty", vec!["-e", "sh", "-c", &shell_cmd]),
                 ("xterm", vec!["-e", "sh", "-c", &shell_cmd]),
@@ -1074,7 +1106,10 @@ pub fn is_spotdl_installed() -> bool {
     #[cfg(not(target_os = "windows"))]
     if let Some(home) = std::env::var_os("HOME") {
         let base = std::path::PathBuf::from(home);
-        for extra in [base.join(".local/bin"), std::path::PathBuf::from("/opt/homebrew/bin")] {
+        for extra in [
+            base.join(".local/bin"),
+            std::path::PathBuf::from("/opt/homebrew/bin"),
+        ] {
             if extra.join(exe_name).is_file() {
                 return true;
             }
@@ -1100,7 +1135,11 @@ pub fn sanitize_spotify_media_url(raw: &str) -> Option<String> {
     ) {
         return None;
     }
-    if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+    if id.is_empty()
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
         return None;
     }
     Some(format!("https://open.spotify.com/{kind}/{id}"))
@@ -1136,7 +1175,10 @@ mod tests {
             sanitize_spotify_media_url("https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX"),
             Some("https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX".to_string())
         );
-        assert_eq!(sanitize_spotify_media_url("https://open.spotify.com/"), None);
+        assert_eq!(
+            sanitize_spotify_media_url("https://open.spotify.com/"),
+            None
+        );
         assert_eq!(
             sanitize_spotify_media_url("https://open.spotify.com/track/abc&&calc.exe"),
             None

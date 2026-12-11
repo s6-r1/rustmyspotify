@@ -156,7 +156,13 @@ fn build_version_info_payload() -> Vec<u8> {
     pad4(&mut root_children);
     root_children.extend_from_slice(&var_file_info);
 
-    build_ver_node("VS_VERSION_INFO", 0, fixed.len() as u16, &fixed, &root_children)
+    build_ver_node(
+        "VS_VERSION_INFO",
+        0,
+        fixed.len() as u16,
+        &fixed,
+        &root_children,
+    )
 }
 
 fn build_ver_node(
@@ -189,7 +195,7 @@ fn build_ver_node(
 }
 
 fn pad4(buf: &mut Vec<u8>) {
-    while buf.len() % 4 != 0 {
+    while !buf.len().is_multiple_of(4) {
         buf.push(0);
     }
 }
@@ -260,7 +266,7 @@ fn append_res_record(
     out.extend_from_slice(&0u32.to_le_bytes()); // Version
     out.extend_from_slice(&0u32.to_le_bytes()); // Characteristics
     out.extend_from_slice(data);
-    while out.len() % 4 != 0 {
+    while !out.len().is_multiple_of(4) {
         out.push(0);
     }
 }

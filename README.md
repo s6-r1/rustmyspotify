@@ -30,7 +30,6 @@
 Exclusive to **macOS**, **Fusion UI** features **Apple Liquid Glass** (`NSGlassEffectView` with `NSVisualEffectView` fallback) native surfaces—a docked glass left sidebar, floating `<` / `>` navigation pill, floating Now Playing dock with animated volume popover, and a native System Settings sheet—while reshaping `open.spotify.com` into a clean layout. Windows and Linux use the stock Spotify interface under a separated 38px OS bar.
 
 Instead of embedding a custom Electron/Chromium bundle, RustMySpotify keeps host logic in Rust and uses a lightweight DOM/CSS bridge solely for browser hooks that OS webviews cannot reach natively:
-
 | Module | Responsibility |
 | :--- | :--- |
 | [`src/main.rs`](src/main.rs) | Dual-WebView bounds management (38px top bar + lower Spotify viewport on Windows/Linux), window geometry persistence, tray/taskbar/lifecycle loop |
@@ -39,7 +38,8 @@ Instead of embedding a custom Electron/Chromium bundle, RustMySpotify keeps host
 | [`src/ipc.rs`](src/ipc.rs) | Strongly-typed `IpcCommand` (`FromStr`) bridge parser & GitHub Issue template URL builder |
 | [`src/shortcuts.rs`](src/shortcuts.rs) | Single-source Rust `SHORTCUTS` registry that generates the `?` Keyboard Controls modal |
 | [`src/icon.rs`](src/icon.rs) / [`src/icon_math.rs`](src/icon_math.rs) | Procedural RGBA window, tray, and taskbar glyph generation |
-| [`src/updater.rs`](src/updater.rs) | Startup GitHub Releases check, OS binary magic-byte header verification (`MZ` / Mach-O / ELF), atomic exit swap |
+| [`src/scripts.rs`](src/scripts.rs) | Injected JS/CSS bridge (`include_str!` pins the assets), URL allowlists, and state-sync script builders |
+| [`src/updater.rs`](src/updater.rs) + [`src/sha256.rs`](src/sha256.rs) | Startup GitHub Releases check, SHA-256 verification against the release's `SHA256SUMS.txt`, OS header check (`MZ` / Mach-O / ELF), re-validation and swap on exit |
 | [`src/state.rs`](src/state.rs) | Window geometry & clamped user settings persistence |
 
 ### Measured Footprint (Windows 11 x64, `v0.3.0`)

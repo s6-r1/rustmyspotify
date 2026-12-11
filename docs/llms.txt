@@ -6,7 +6,7 @@
 
 - **Developer / Repository:** https://github.com/yvs1n/rustmyspotify
 - **Website:** https://rustmyspotify.yassinr.me/
-- **Current Release:** v0.3.0
+- **Current Release:** v0.3.1
 - **Binary Size (Windows x64 Release):** 3.63 MB
 - **Platforms:** Windows x64 (`rustmyspotify.exe` / `RustMySpotify-win64.zip`), macOS Apple Silicon (`RustMySpotify-macos-arm64.tar.gz`), macOS Intel (`RustMySpotify-macos-x64.tar.gz`), Linux x64 (`RustMySpotify-linux-x64.tar.gz`)
 - **Architecture:** Typed Rust modules (`ipc.rs`, `shortcuts.rs`, `adblock_engine.rs`, `platform.rs`, `icon.rs`, `state.rs`, `updater.rs`) backed by OS webviews with minimal DOM/CSS glue in `src/assets/`
@@ -19,4 +19,4 @@
 3. **Windows Audio & Taskbar Controls:** Native Windows Core Audio (`IAudioSessionManager2` / `ISimpleAudioVolume`) per-app volume slider (`0%–100%`), `AppUserModelID`, and taskbar thumbnail buttons (`Prev`, `Play/Pause`, `Next`, `Mute`).
 4. **Full Keyboard-Only Navigation:** `Space` / `K` play/pause, `N` / `P` skip, `J` / `L` & `0`–`9` seek, `+` / `-` / `M` volume & mute, `F6` / `F10` multi-webview region cycling, 2D spatial arrow navigation across lists/grids/tracklists, `Alt+1`–`5` view jumps, and `?` shortcuts sheet generated from `src/shortcuts.rs`.
 5. **One-Click `spotdl` & GitHub Issue Helper:** Titlebar download trigger opens a native folder dialog and starts `spotdl`; bug/feature actions open prefilled GitHub issue templates with optional Win32 screenshot capture.
-6. **Atomic GitHub Updates:** Background startup check queries `releases/latest`, verifies OS executable headers (`MZ`, Mach-O, ELF), stages updates beside the binary, and swaps on exit.
+6. **Verified GitHub Updates:** Background startup check queries `releases/latest`, verifies the binary's SHA-256 digest against `SHA256SUMS.txt` plus OS executable headers (`MZ`, Mach-O, ELF), stages updates beside the binary, re-validates before swapping on exit.

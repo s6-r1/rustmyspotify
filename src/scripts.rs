@@ -4135,6 +4135,7 @@ pub fn build_cosmetic_css_script(css: &str) -> String {
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn build_sync_state_script(
     shield: bool,
     blocked: u64,
@@ -4207,7 +4208,10 @@ fn extract_scheme_and_host(url: &str) -> Option<(&str, &str)> {
     let trimmed = url.trim();
     let (scheme, rest) = trimmed.split_once("://")?;
     let authority = rest.split(&['/', '?', '#'][..]).next()?;
-    let host_port = authority.rsplit_once('@').map(|(_, h)| h).unwrap_or(authority);
+    let host_port = authority
+        .rsplit_once('@')
+        .map(|(_, h)| h)
+        .unwrap_or(authority);
     let host = host_port.split(':').next()?;
     Some((scheme, host))
 }
@@ -4229,12 +4233,11 @@ pub fn is_google_recaptcha_url(url: &str) -> bool {
     if host_matches(host, "recaptcha.net") || host_matches(host, "recaptcha.google.com") {
         return true;
     }
-    if host.eq_ignore_ascii_case("google.com") || host.eq_ignore_ascii_case("www.google.com") {
-        if let Some((_, rest)) = trimmed.split_once("://")
-            && let Some((_, path)) = rest.split_once('/')
-        {
-            return path.starts_with("recaptcha/");
-        }
+    if (host.eq_ignore_ascii_case("google.com") || host.eq_ignore_ascii_case("www.google.com"))
+        && let Some((_, rest)) = trimmed.split_once("://")
+        && let Some((_, path)) = rest.split_once('/')
+    {
+        return path.starts_with("recaptcha/");
     }
     false
 }
@@ -4301,20 +4304,36 @@ mod tests {
     #[test]
     fn allows_spotify_and_auth_urls() {
         assert!(is_allowed_in_app_url("https://open.spotify.com/"));
-        assert!(is_allowed_in_app_url("https://accounts.spotify.com/en/login"));
-        assert!(is_allowed_in_app_url("https://accounts.google.com/o/oauth2/v2/auth"));
-        assert!(is_allowed_in_app_url("https://www.google.com/recaptcha/api2/anchor?k=123"));
-        assert!(is_google_recaptcha_url("https://www.google.com/recaptcha/enterprise/anchor"));
-        assert!(!is_google_recaptcha_url("https://www.google.com/search?q=spotify"));
-        assert!(is_allowed_in_app_url("https://appleid.apple.com/auth/authorize"));
+        assert!(is_allowed_in_app_url(
+            "https://accounts.spotify.com/en/login"
+        ));
+        assert!(is_allowed_in_app_url(
+            "https://accounts.google.com/o/oauth2/v2/auth"
+        ));
+        assert!(is_allowed_in_app_url(
+            "https://www.google.com/recaptcha/api2/anchor?k=123"
+        ));
+        assert!(is_google_recaptcha_url(
+            "https://www.google.com/recaptcha/enterprise/anchor"
+        ));
+        assert!(!is_google_recaptcha_url(
+            "https://www.google.com/search?q=spotify"
+        ));
+        assert!(is_allowed_in_app_url(
+            "https://appleid.apple.com/auth/authorize"
+        ));
         assert!(is_allowed_in_app_url("about:blank"));
     }
 
     #[test]
     fn redirects_external_urls() {
         assert!(!is_allowed_in_app_url("https://www.wikipedia.org/"));
-        assert!(!is_allowed_in_app_url("https://lh3.googleusercontent.com/avatar"));
-        assert!(!is_google_recaptcha_url("https://evil.google.com/recaptcha/api2"));
+        assert!(!is_allowed_in_app_url(
+            "https://lh3.googleusercontent.com/avatar"
+        ));
+        assert!(!is_google_recaptcha_url(
+            "https://evil.google.com/recaptcha/api2"
+        ));
         assert!(!is_allowed_in_app_url("http://open.spotify.com/"));
         assert!(!is_allowed_in_app_url("https://evil-spotify.com/"));
         assert!(!is_allowed_in_app_url("javascript:alert(1)"));
@@ -4329,7 +4348,8 @@ mod tests {
 
     #[test]
     fn builds_clean_init_and_sync_scripts() {
-        let css_script = build_cosmetic_css_script("[data-testid=\"ad\"] { display: none !important; }");
+        let css_script =
+            build_cosmetic_css_script("[data-testid=\"ad\"] { display: none !important; }");
         assert!(css_script.contains("rustmyspotify-cosmetic-css"));
         let sync = build_sync_state_script(true, 12, 80, false, true, Some("0.3.0"), true, true, "premium", true, true);
         assert!(sync.starts_with("window.__rmsSync?.({shield:true,blocked:12,volume:80,muted:false,maximized:true,updateVersion:\"0.3.0\",nativeMixer:"));
@@ -4338,7 +4358,10 @@ mod tests {
         assert!(INIT_SCRIPT.contains("layout:toggle"));
         let init = build_init_script();
         assert!(init.contains("replaceClassicSpotifyLogo"));
-        assert!(init.contains("data-rms-tier=\"premium\"") || init.contains("data-rms-tier=\\\"premium\\\""));
+        assert!(
+            init.contains("data-rms-tier=\"premium\"")
+                || init.contains("data-rms-tier=\\\"premium\\\"")
+        );
         assert!(init.contains("window.__rmsPlayPause"));
         assert!(init.contains("window.__rmsFocusRegion"));
         assert!(TITLEBAR_HTML.contains("bar:ready"));

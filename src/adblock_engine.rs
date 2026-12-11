@@ -306,8 +306,14 @@ mod tests {
             ("https://audio-sp-lon.spotifycdn.com/audio/track123", "xhr"),
             ("https://audio-sp-fra.pscdn.co/mp4/chunk.m4s", "fetch"),
             ("https://audio-fa.scdn.co/audio/track123", "media"),
-            ("https://gew1-spclient.spotify.com/storage-resolve/v2/files/audio/interactive/1", "xhr"),
-            ("https://gew1-spclient.spotify.com/widevine-license/v1/audio/license", "fetch"),
+            (
+                "https://gew1-spclient.spotify.com/storage-resolve/v2/files/audio/interactive/1",
+                "xhr",
+            ),
+            (
+                "https://gew1-spclient.spotify.com/widevine-license/v1/audio/license",
+                "fetch",
+            ),
         ] {
             assert_eq!(
                 engine.evaluate_request(url, "https://open.spotify.com/", kind, "GET"),
