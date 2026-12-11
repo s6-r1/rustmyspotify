@@ -11,7 +11,9 @@ mod shortcuts;
 mod state;
 mod updater;
 
-use adblock_engine::{AdblockEngine, BlockAction, custom_filters_path};
+#[cfg(target_os = "windows")]
+use adblock_engine::BlockAction;
+use adblock_engine::{AdblockEngine, custom_filters_path};
 use platform::{TaskbarCommand, TaskbarMediaBar};
 use state::{AppSettings, WindowGeometry};
 use std::cell::{Cell, RefCell};
@@ -24,11 +26,15 @@ use tao::dpi::PhysicalSize;
 use tao::dpi::{LogicalSize, PhysicalPosition};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tao::window::{Theme as TaoTheme, WindowBuilder};
+#[cfg(not(target_os = "macos"))]
+use tao::window::Theme as TaoTheme;
+use tao::window::WindowBuilder;
+#[cfg(not(target_os = "macos"))]
+use tray_icon::TrayIconBuilder;
 #[cfg(target_os = "macos")]
 use tray_icon::menu::AboutMetadata;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
-use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
 use updater::StagedUpdate;
 #[cfg(not(target_os = "macos"))]
 use wry::Rect;
@@ -88,6 +94,7 @@ fn js_quote(s: &str) -> String {
     format!("\"{escaped}\"")
 }
 
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 #[derive(Debug)]
 enum UserEvent {
     TitleChanged(String),
@@ -224,6 +231,7 @@ fn main() {
     #[cfg(not(target_os = "macos"))]
     let titlebar_webview = {
         let bar_ipc_proxy = event_loop.create_proxy();
+        #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
         let mut bar_builder = WebViewBuilder::new_with_web_context(&mut bar_web_context)
             .with_background_color((12, 12, 14, 255))
             .with_devtools(enable_devtools)

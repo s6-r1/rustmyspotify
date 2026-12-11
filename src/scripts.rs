@@ -10,6 +10,7 @@ pub const JS_PREV_TRACK: &str =
     "document.querySelector('[data-testid=\"control-button-skip-back\"]')?.click();";
 
 /// Standalone 38px custom top bar HTML for the bounded Windows & Linux child WebView.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub const TITLEBAR_HTML: &str = include_str!("assets/titlebar.html");
 
 const SPOTIFY_CLEAN_CSS: &str = include_str!("assets/spotify_clean.css");
