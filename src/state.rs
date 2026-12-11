@@ -165,10 +165,7 @@ impl AppSettings {
     fn serialize(&self) -> String {
         let mut out = format!(
             "shield_enabled={}\napp_volume={}\napp_muted={}\nspotdl_enabled={}\n",
-            self.shield_enabled,
-            self.app_volume,
-            self.app_muted,
-            self.spotdl_enabled,
+            self.shield_enabled, self.app_volume, self.app_muted, self.spotdl_enabled,
         );
         if let Some(dir) = &self.download_dir {
             out.push_str(&format!("download_dir={}\n", dir.display()));
@@ -235,7 +232,9 @@ mod tests {
         };
         assert_eq!(AppSettings::parse(&original.serialize()), original);
 
-        let clamped = AppSettings::parse("shield_enabled=1\napp_volume=250\napp_muted=false\nredesign_enabled=false\n");
+        let clamped = AppSettings::parse(
+            "shield_enabled=1\napp_volume=250\napp_muted=false\nredesign_enabled=false\n",
+        );
         assert!(clamped.shield_enabled);
         assert_eq!(clamped.app_volume, 100);
         assert!(!clamped.app_muted);

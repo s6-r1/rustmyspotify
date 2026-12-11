@@ -26,7 +26,7 @@
 
 ## Architecture & What Lives in Rust
 
-Instead of embedding a custom Electron/Chromium bundle or rewriting Spotify's UI in thousands of lines of JavaScript, RustMySpotify keeps **all host logic in Rust** (~4,600 lines across 10 Rust modules) and uses a tiny external DOM/CSS bridge (`src/assets/spotify_bridge.js` + `spotify_clean.css`) solely for browser hooks that OS webviews cannot reach natively:
+Instead of embedding a custom Electron/Chromium bundle or rewriting Spotify's UI in thousands of lines of JavaScript, RustMySpotify keeps **all host logic in Rust** (~5,200 lines across 11 Rust modules) and uses a tiny external DOM/CSS bridge (`src/assets/spotify_bridge.js` + `spotify_clean.css`) solely for browser hooks that OS webviews cannot reach natively:
 
 | Module | Responsibility |
 | :--- | :--- |
@@ -36,7 +36,8 @@ Instead of embedding a custom Electron/Chromium bundle or rewriting Spotify's UI
 | [`src/ipc.rs`](src/ipc.rs) | Strongly-typed `IpcCommand` (`FromStr`) bridge parser & GitHub Issue template URL builder |
 | [`src/shortcuts.rs`](src/shortcuts.rs) | Single-source Rust `SHORTCUTS` registry that generates the `?` Keyboard Controls modal |
 | [`src/icon.rs`](src/icon.rs) / [`src/icon_math.rs`](src/icon_math.rs) | Procedural RGBA window, tray, and taskbar glyph generation |
-| [`src/updater.rs`](src/updater.rs) | Startup GitHub Releases check, OS binary magic-byte header verification (`MZ` / Mach-O / ELF), atomic exit swap |
+| [`src/scripts.rs`](src/scripts.rs) | Injected JS/CSS bridge (`include_str!` pins the assets), URL allowlists, and state-sync script builders |
+| [`src/updater.rs`](src/updater.rs) + [`src/sha256.rs`](src/sha256.rs) | Startup GitHub Releases check, SHA-256 verification against the release's `SHA256SUMS.txt`, OS header check (`MZ` / Mach-O / ELF), re-validation and swap on exit |
 | [`src/state.rs`](src/state.rs) | Window geometry & clamped user settings persistence |
 
 ### Measured Footprint (Windows 11 x64, `v0.3.0`)

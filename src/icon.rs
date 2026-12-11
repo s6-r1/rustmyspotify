@@ -176,7 +176,7 @@ mod tests {
         ] {
             let buf = generate_media_glyph_rgba(glyph, 32);
             assert_eq!(buf.len(), 32 * 32 * 4);
-            assert!(buf.chunks_exact(4).any(|px| px[3] > 200));
+            assert!(buf.as_chunks::<4>().0.iter().any(|px| px[3] > 200));
             assert_eq!(buf[3], 0);
         }
     }
