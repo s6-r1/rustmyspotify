@@ -1,3 +1,5 @@
+#![cfg_attr(not(target_os = "windows"), allow(dead_code))]
+
 use crate::icon_math;
 
 pub fn generate_rgba(size: u32) -> Vec<u8> {

@@ -1,5 +1,6 @@
 use adblock::Engine;
 use adblock::lists::{FilterSet, ParseOptions};
+#[cfg(any(target_os = "windows", test))]
 use adblock::request::Request;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -83,6 +84,7 @@ open.spotify.com##[aria-label*="Advertisement"]
 open.spotify.com##div[class*="ad-slot"]
 "#;
 
+#[cfg(any(target_os = "windows", test))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BlockAction {
     Allow,
@@ -122,6 +124,7 @@ impl AdblockEngine {
         }
     }
 
+    #[cfg(any(target_os = "windows", test))]
     pub fn evaluate_request(
         &self,
         url: &str,
@@ -204,6 +207,7 @@ pub fn custom_filters_path(data_dir: &Path) -> PathBuf {
     data_dir.join("filters.txt")
 }
 
+#[cfg(any(target_os = "windows", test))]
 fn is_playback_or_auth_url(url: &str, request_type: &str) -> bool {
     let lower = url.to_ascii_lowercase();
     if request_type == "media" {

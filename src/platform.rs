@@ -1,3 +1,4 @@
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TaskbarCommand {
     Prev,
@@ -813,10 +814,6 @@ mod imp {
 
 #[cfg(not(target_os = "windows"))]
 mod imp {
-    use super::TaskbarCommand;
-    #[cfg(not(target_os = "windows"))]
-    use std::path::Path;
-
     pub struct SingleInstanceGuard;
     pub struct TaskbarMediaBar;
 
@@ -835,13 +832,6 @@ mod imp {
 
     pub fn set_app_user_model_id() {}
 
-    pub fn tag_main_window(_hwnd_raw: isize) {}
-    pub fn apply_dark_titlebar(_hwnd_raw: isize) {}
-    pub fn install_taskbar_hook<F>(_hwnd_raw: isize, _on_command: F)
-    where
-        F: Fn(TaskbarCommand) + Send + Sync + 'static,
-    {
-    }
     pub fn apply_app_volume(_volume_percent: u8, _muted: bool) -> bool {
         false
     }
@@ -997,7 +987,7 @@ mod imp {
                     return Some(std::path::PathBuf::from(p));
                 }
             }
-            return initial_dir.map(std::path::Path::to_path_buf);
+            initial_dir.map(std::path::Path::to_path_buf)
         }
 
         #[cfg(all(unix, not(target_os = "macos")))]
@@ -1051,10 +1041,10 @@ mod imp {
                 "tell application \"Terminal\"\nactivate\ndo script \"{}\"\nend tell",
                 cmd.replace('\\', "\\\\").replace('"', "\\\"")
             );
-            return std::process::Command::new("osascript")
+            std::process::Command::new("osascript")
                 .args(["-e", &apple])
                 .spawn()
-                .is_ok();
+                .is_ok()
         }
 
         #[cfg(all(unix, not(target_os = "macos")))]
@@ -1146,11 +1136,13 @@ pub fn sanitize_spotify_media_url(raw: &str) -> Option<String> {
 }
 
 pub use imp::{
-    TaskbarMediaBar, acquire_single_instance, apply_app_volume, apply_dark_titlebar,
-    capture_window_screenshot_to_clipboard, install_taskbar_hook, launch_spotdl_in_cmd,
-    open_external_url, open_path_in_default_app, pick_download_folder, set_app_user_model_id,
-    tag_main_window,
+    TaskbarMediaBar, acquire_single_instance, apply_app_volume,
+    capture_window_screenshot_to_clipboard, launch_spotdl_in_cmd, open_external_url,
+    open_path_in_default_app, pick_download_folder, set_app_user_model_id,
 };
+
+#[cfg(target_os = "windows")]
+pub use imp::{apply_dark_titlebar, install_taskbar_hook, tag_main_window};
 
 #[cfg(target_os = "macos")]
 pub use imp::configure_macos_unified_toolbar;
